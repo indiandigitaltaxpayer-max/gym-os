@@ -1587,3 +1587,11 @@ Meta business verification update (2026-12-08): product owner uploaded the neces
 - Added same-origin /v1 web proxy, guarded privacy/deletion pages, staging configuration validation, migration/admin/synthetic-demo initialization, and initial demo trial setup. No local database contents or existing credentials are copied to hosting. WhatsApp sending/onboarding remain disabled.
 - Verification: web production build and web TypeScript check passed; six staging configuration tests passed. Existing CSS autoprefixer warning remains. Hosted health/login/proxy checks and Blueprint platform validation are still pending.
 - Render plugin installation and Primary connection are confirmed by plugin management. Render service/workspace tools are absent from this chat's available tool list; no Render resource discovery or deployment has occurred. User agreed to refresh/reopen the chat (restart Codex if needed), then continue. Do not assume the workspace or create paid resources.
+
+### 2026-12-08 — Render Blueprint review
+
+Render access confirmed for IndianDigitalTaxPayer's workspace. Committed and pushed staging branch at d427223. Render planned Blueprint gym-growth-os-staging with two free web services and one free Postgres database in Singapore; sync is awaiting review and approval. Four staging admin/demo credentials are required in Render. Generated resource names contain a suffix, so verify and update WEB_ORIGIN and API_PROXY_ORIGIN against actual assigned URLs before hosted acceptance. Public support pages and WhatsApp remain disabled. The Render CLI is not installed; Render server planning succeeded, but CLI validation and deployment verification remain pending.
+
+
+2026-12-08: Product owner created the Google Workspace address ggoadmin@gymgrowthos.com and selected it as the public support contact, replacing the proposed Gmail address. Policy pages remain gated until mailbox delivery is confirmed and staging is updated.
+

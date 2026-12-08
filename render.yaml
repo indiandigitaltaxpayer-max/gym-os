@@ -74,8 +74,8 @@ projects:
               - key: PUBLIC_OPERATOR_NAME
                 value: Indian Digital Taxpayer
               - key: PUBLIC_SUPPORT_EMAIL
-                value: support_gymos@gmail.com
-              # The mailbox is not created yet. Keep policy pages unpublished until confirmed.
+                value: ggoadmin@gymgrowthos.com
+              # Keep policy pages unpublished until mailbox delivery is confirmed.
               - key: PUBLIC_SUPPORT_READY
                 value: "false"
 
