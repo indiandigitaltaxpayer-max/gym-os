@@ -1,10 +1,81 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "tasks": {
-    "build": { "dependsOn": ["^build"], "outputs": ["dist/**", ".next/**", "!.next/cache/**"] },
-    "dev": { "dependsOn": ["^build"], "cache": false, "persistent": true },
-    "lint": { "dependsOn": ["^lint"] },
-    "test": { "dependsOn": ["^build"], "outputs": ["coverage/**"] },
-    "typecheck": { "dependsOn": ["^typecheck"] }
+    "build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "dist/**",
+        ".next/**",
+        "!.next/cache/**"
+      ]
+    },
+    "dev": {
+      "dependsOn": [
+        "^build"
+      ],
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "API_PORT",
+        "DATABASE_URL",
+        "JWT_SECRET",
+        "NEXT_PUBLIC_API_URL",
+        "API_PROXY_ORIGIN",
+        "PUBLIC_OPERATOR_NAME",
+        "PUBLIC_SUPPORT_EMAIL",
+        "PUBLIC_SUPPORT_READY",
+        "PUBLIC_OPERATOR_WEBSITE",
+        "NEXT_PUBLIC_DEV_TENANT_ID",
+        "NOTIFICATION_PROVIDER",
+        "WHATSAPP_PILOT_ENABLED",
+        "WHATSAPP_DEMO_REMINDERS_ENABLED",
+        "WHATSAPP_GRAPH_API_VERSION",
+        "WHATSAPP_ACCESS_TOKEN",
+        "WHATSAPP_PHONE_NUMBER_ID",
+        "WHATSAPP_BUSINESS_ACCOUNT_ID",
+        "WHATSAPP_TEST_RECIPIENTS",
+        "WHATSAPP_APP_SECRET",
+        "WHATSAPP_WEBHOOK_VERIFY_TOKEN",
+        "WHATSAPP_CUSTOMER_ONBOARDING_ENABLED",
+        "WHATSAPP_APP_ID",
+        "WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID",
+        "WHATSAPP_PLATFORM_WEBHOOK_URL",
+        "WHATSAPP_CREDENTIALS_KEY",
+        "PLATFORM_JWT_SECRET",
+        "PORT",
+        "RAZORPAY_KEY_ID",
+        "RAZORPAY_KEY_SECRET",
+        "RAZORPAY_WEBHOOK_SECRET",
+        "REDIS_URL",
+        "WEB_ORIGIN",
+        "RAZORPAY_OAUTH_MODE",
+        "RAZORPAY_OAUTH_CLIENT_ID",
+        "RAZORPAY_OAUTH_CLIENT_SECRET",
+        "RAZORPAY_OAUTH_REDIRECT_URI",
+        "RAZORPAY_OAUTH_WEBHOOK_SECRET",
+        "PAYMENT_CREDENTIALS_KEY",
+        "RAZORPAY_ALLOW_TEST_MODE"
+      ]
+    },
+    "lint": {
+      "dependsOn": [
+        "^lint"
+      ]
+    },
+    "test": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "coverage/**"
+      ]
+    },
+    "typecheck": {
+      "dependsOn": [
+        "^typecheck"
+      ]
+    }
   }
 }

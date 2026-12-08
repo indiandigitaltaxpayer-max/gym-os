@@ -1,3 +1,4 @@
+import { addMonths } from "../subscriptions/subscription-policy";
 import { randomBytes, createHash } from "node:crypto";
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction, NotificationStatus, PlatformAuditAction, Prisma, ROLE_PERMISSIONS, RoleName, TenantStatus } from "@gym/database";
@@ -59,7 +60,7 @@ export class PlatformService {
       const created = await this.prisma.$transaction(async (tx) => {
         const tenant = await tx.tenant.create({
           data: {
-            name: dto.name.trim(), slug, status: TenantStatus.TRIAL,
+            trialEndsAt: addMonths(new Date(), 1), name: dto.name.trim(), slug, status: TenantStatus.TRIAL,
             subscriptionPlan: dto.subscriptionPlan?.trim().toUpperCase() || "PILOT",
             currency: dto.currency?.trim().toUpperCase() || "INR",
             timezone: dto.timezone?.trim() || "Asia/Kolkata",

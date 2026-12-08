@@ -1,4 +1,6 @@
-import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/common";
+import { BILLING_ACCESS } from "../subscriptions/subscription.decorator";
+import { subscriptionAccess } from "../subscriptions/subscription-policy";
+import { CanActivate, ExecutionContext, Injectable, ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { JwtService } from "@nestjs/jwt";
 import { TenantStatus, UserStatus } from "@gym/database";
@@ -45,7 +47,7 @@ export class JwtAuthGuard implements CanActivate {
         tenant: { status: { in: [TenantStatus.ACTIVE, TenantStatus.TRIAL] } },
         authSessions: { some: { id: payload.sid, revokedAt: null, expiresAt: { gt: new Date() } } },
       },
-      include: { roles: { include: { role: true } }, branches: true },
+      include: { tenant: true, roles: { include: { role: true } }, branches: true },
     });
     if (!user) throw new UnauthorizedException("Session is no longer active");
 
@@ -59,6 +61,9 @@ export class JwtAuthGuard implements CanActivate {
       permissions: [...new Set(user.roles.flatMap(({ role }) => role.permissions))],
       branchIds: user.branches.map(({ branchId }) => branchId),
     };
+    if (subscriptionAccess(user.tenant) === "PAYMENT_REQUIRED" && !this.reflector.getAllAndOverride<boolean>(BILLING_ACCESS, targets)) {
+      throw new ForbiddenException({ message: "Subscription payment required. Ask the gym Owner to pay or contact support.", code: "SUBSCRIPTION_PAYMENT_REQUIRED" });
+    }
     request.tenantId = user.tenantId;
     return true;
   }

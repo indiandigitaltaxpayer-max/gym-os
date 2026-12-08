@@ -43,6 +43,16 @@ export class AuthService {
     return { user: this.toPrincipal(user, tokens.sessionId), ...tokens };
   }
 
+  async publicBranding(workspace: string) {
+    const slug = workspace.trim().toLowerCase();
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return null;
+    const tenant = await this.prisma.tenant.findFirst({
+      where: { slug, status: { in: [TenantStatus.ACTIVE, TenantStatus.TRIAL] } },
+      select: { name: true, brandName: true, brandColor: true },
+    });
+    return tenant ? { brandName: tenant.brandName ?? tenant.name, brandColor: tenant.brandColor } : null;
+  }
+
   async refresh(refreshToken: string | undefined, metadata: RequestMetadata) {
     if (!refreshToken) throw new UnauthorizedException("Refresh token missing");
     let payload: RefreshPayload;

@@ -16,6 +16,7 @@ export const Permission = {
   REPORT_OPERATIONS_READ: "report.operations.read",
   REPORT_FINANCE_READ: "report.finance.read",
   FINANCE_READ: "finance.read",
+  EXPENSE_MANAGE: "expense.manage",
   GYM_CONFIG: "gym.configure",
 } as const;
 
@@ -70,5 +71,6 @@ export const ROLE_PERMISSIONS: Record<string, PermissionName[]> = {
     Permission.PAYMENT_WRITE,
     Permission.REPORT_FINANCE_READ,
     Permission.FINANCE_READ,
+    Permission.EXPENSE_MANAGE,
   ],
 };

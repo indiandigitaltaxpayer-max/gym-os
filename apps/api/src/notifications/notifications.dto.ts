@@ -33,3 +33,8 @@ export class TestNotificationDto {
   @IsString() @IsNotEmpty() @MaxLength(200) recipientAddress!: string;
   @IsOptional() @IsBoolean() simulateFailure = false;
 }
+
+export class WhatsAppTestDto {
+  @IsString() @IsNotEmpty() @MaxLength(16) recipientAddress!: string;
+  @IsOptional() @IsString() @MaxLength(40) templateKey?: string;
+}

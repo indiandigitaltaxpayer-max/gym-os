@@ -51,4 +51,19 @@ describe("NotificationsService", () => {
     const service = new NotificationsService(prisma as never);
     await expect(service.retry(owner, event.id)).rejects.toThrow(ConflictException);
   });
+
+  it("does not allow manual retry of a real pilot message with an uncertain outcome", async () => {
+    const prisma = { notificationEvent: { findFirst: jest.fn().mockResolvedValue({ ...event, subjectType: "WhatsAppPilot", status: NotificationStatus.FAILED }) } };
+    await expect(new NotificationsService(prisma as never).retry(owner, event.id)).rejects.toThrow("cannot be retried");
+  });
+
+  it("does not fall back to simulation when a real pilot event has missing configuration", async () => {
+    const previous = process.env.WHATSAPP_PILOT_ENABLED;
+    process.env.WHATSAPP_PILOT_ENABLED = "false";
+    try {
+      const prisma = deliveryPrisma({ ...event, subjectType: "WhatsAppPilot", tenantId: "tenant_gymgrowthos_pilot_demo", maxAttempts: 1 } as typeof event);
+      await expect(new NotificationsService(prisma as never).processDue()).resolves.toMatchObject({ processed: 0, failed: 1 });
+      expect(prisma.transactionUpdates).not.toEqual(expect.arrayContaining([expect.objectContaining({ status: NotificationStatus.DELIVERED })]));
+    } finally { if (previous === undefined) delete process.env.WHATSAPP_PILOT_ENABLED; else process.env.WHATSAPP_PILOT_ENABLED = previous; }
+  });
 });

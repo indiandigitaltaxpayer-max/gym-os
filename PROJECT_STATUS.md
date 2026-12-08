@@ -1,6 +1,6 @@
 # Gym Growth OS - Project Status
 
-Last updated: 2026-09-29  
+Last updated: 2026-11-30
 Source of truth for scope: [`outputs/agent.md`](outputs/agent.md)
 Product operation guide: [`PRODUCT_OWNER_MANUAL.md`](PRODUCT_OWNER_MANUAL.md)
 
@@ -25,6 +25,17 @@ credentials and approved Meta templates are not yet available.
 passed engineering verification.
 **Step 12B.1: Render Staging Configuration** is implemented and awaiting the
 first manual staging deployment review in Render.
+**Step 13B: CSV Import and Pilot Onboarding** is accepted for now for local
+development. Preview validation was reviewed in the browser; successful import,
+duplicate re-import, and post-import reconciliation are deferred to a later
+manual test. Prisma Client generation and the local migration are complete.
+**Step 14A: Expense Tracking and Operational P&L** is implemented locally with
+its additive migration and engineering checks complete; synthetic Finance demo
+fixtures have now been added. Owner/Accountant walkthrough and product-owner
+acceptance remain pending.
+**Step 15: Tenant-aware gym branding** is implemented locally with an additive
+migration and API/web/database TypeScript checks passing. Manual review of login,
+Owner branding settings, and branded member documents remains pending.
 
 ### Completion Snapshot
 
@@ -38,7 +49,7 @@ first manual staging deployment review in Render.
 | Phase 5: Leads and CRM | Accepted | 100% | Step 9 accepted |
 | Phase 6: Notifications and WhatsApp | In progress | 70% | Step 10A accepted; Step 10B external provider integration remains |
 | Phase 7: Reports and analytics | Accepted | 100% | Step 11A accepted for the MVP; advanced reporting remains deferred |
-| Phase 8: Production readiness | In progress | 45% | Step 12A accepted; Step 12B.1 awaits staging deployment review |
+| Phase 8: Production readiness | In progress | 45% | Step 12A accepted; Step 12B.1 awaits staging activation; Step 13B accepted for local development |
 | Phases 9-10 | Not started | 0% | Not ready |
 
 Completion percentages are planning estimates, not effort or billing measures.
@@ -59,6 +70,10 @@ Completion percentages are planning estimates, not effort or billing measures.
 | 10 | Notifications | In progress | Step 10A accepted: templates, durable PostgreSQL queue, optional Redis transport, simulated provider, reminders, retries, and delivery history. Step 10B real WhatsApp delivery is deferred. |
 | 11 | Reports | Accepted | Product owner accepted role-aware operational and financial reports, branch/date filters, charts, tables, and CSV exports. |
 | 12 | Production readiness | In progress | Step 12A is accepted. Step 12B.1 Render staging configuration is implemented and awaits deployment review; production hosting, backups, monitoring, security review, and runbooks follow. |
+| 13B | CSV import and pilot onboarding | Accepted for now | Valid preview and mixed-validity blocking were reviewed locally. Successful import, duplicate re-import, and post-import reconciliation are deferred to a later manual test. |
+| 13C | Pilot demo readiness | Implementation in progress | Plan approved 2026-10-30. Local-only isolated synthetic demo fixtures and prospect-facing demo materials are prepared; finance fixtures were added 2026-10-30. Manual rehearsal is deferred. |
+| 14A | Expense tracking and operational P&L | Implementation in progress | Detailed plan approved 2026-10-30. Add audited expense management and a branch/date-filtered cash-basis operating summary with clear accounting limitations. |
+| 15 | Tenant-aware gym branding | Implemented | Gym workspace name/color are tenant-scoped; login resolves public branding from the entered workspace slug; Owner-only settings and audit trail are added. Logo upload and browser walkthrough remain pending. |
 
 Status meanings:
 
@@ -231,11 +246,9 @@ existing owner session does not take precedence.
 - Frontend automated tests have not been added.
 - API documentation exists in the product plan but should be verified and
   completed as endpoints stabilize.
-- Razorpay, object storage, monitoring, and production deployment are later
-  roadmap items.
-- Step 7 supports manual payment recording only. Live Razorpay checkout,
-  webhooks, gateway refunds, discounts, PDF generation, and statutory GST tax
-  invoice fields remain deferred.
+- Step 13A Razorpay checkout is accepted for local test-mode use. Production
+  payment activation, webhook delivery, reconciliation, gateway refunds,
+  discounts, PDF generation, and statutory GST invoice fields remain deferred.
 - Step 11A exports filtered UTF-8 CSV files. Scheduled delivery, PDF reports,
   custom report builders, cohort analytics, trainer productivity, and
   AI-generated insights are deferred.
@@ -244,10 +257,10 @@ existing owner session does not take precedence.
 
 ## Deferred Functionality - Post-MVP Backlog
 
-This is the consolidated backlog for versions after the accepted MVP increments.
-It is intentionally larger than one release. The recommended next release is
-**production readiness + platform-admin onboarding + a Pulse Fitness WhatsApp
-pilot**; later priorities should be re-evaluated from customer feedback.
+This is the consolidated backlog for work after the accepted MVP increments.
+Step 13B is accepted for local development; successful-import, duplicate, and
+reconciliation checks remain deferred. Render staging remains unactivated
+until the product owner is ready to start the free database's 30-day period.
 
 ### Priority 0 - Required Before Selling to Multiple Gyms
 
@@ -262,8 +275,9 @@ pilot**; later priorities should be re-evaluated from customer feedback.
   support diagnostics, incident runbooks, and data-retention procedures.
 - Security hardening: rate limits, dependency and vulnerability scanning, session
   review, webhook verification, encryption review, and tenant-isolation testing.
-- CSV member/import migration with validation, duplicate handling, preview,
-  rollback guidance, and an import audit trail.
+- Owner-only CSV onboarding with preview, row validation, duplicate protection,
+  append-only imports, and an audit trail is implemented and accepted for local
+  development in Step 13B. Successful-import manual checks remain deferred.
 
 ### Priority 1 - Revenue and Customer Communication
 
@@ -271,8 +285,9 @@ pilot**; later priorities should be re-evaluated from customer feedback.
   per-tenant sender configuration, approved templates, member opt-in records,
   webhook delivery/read/failure statuses, signature verification, retries,
   throttling, and a controlled real-message acceptance test.
-- Live Razorpay checkout, signed webhooks, payment reconciliation, refunds,
-  failure recovery, and settlement reporting.
+- Production Razorpay activation, webhook delivery, payment reconciliation,
+  refunds, failure recovery, and settlement reporting. Local Razorpay test-mode
+  checkout is implemented and accepted in Step 13A.
 - Email delivery for invitations, receipts, and notifications; SMS remains an
   optional fallback after cost and provider evaluation.
 - S3-compatible document storage, PDF receipts/reports, downloadable documents,
@@ -475,7 +490,26 @@ and [webhook subscriptions](https://www.postman.com/meta/whatsapp-business-platf
 | 2026-09-29 | Decision | First-year planning assumptions are five gyms, up to three branches and 1,000 members per gym, up to 20 staff accounts per gym, and up to 100,000 stored documents/receipts overall. The initial production infrastructure budget is USD 75-150 per month, excluding WhatsApp, payment-gateway, and transactional-email usage charges. These are capacity-planning assumptions, not enforced SaaS quotas. |
 | 2026-09-29 | Decision | The delivery environments are Local (Windows and local PostgreSQL), Staging (isolated Render resources with test data only), and Production (paid Render services, backed-up PostgreSQL, the production domain, and real customer data). Configuration, data, credentials, and external-provider accounts must remain isolated across these environments. |
 | 2026-09-29 | Decision | Release flow: local `feature/<name>` branches merge into `staging` for manual staging deployment and acceptance. A tested `staging` snapshot becomes `release/<version>` for production deployment. Each production release is tagged and then merged into `main`, which represents the latest production state. Automatic production deploys remain disabled initially. |
+| 2026-09-29 | Decision | Password policy: require at least 15 characters and permit up to 128, including passphrases and spaces. Do not impose character-composition rules; reject common or compromised passwords, allow password-manager paste/autofill, and do not force periodic changes. Require a change only after a reset, suspected compromise, or administrator action. Existing Argon2 password hashing remains the storage standard. |
+| 2026-09-29 | Decision | Failed-login protection: limit each workspace/email combination to five failed sign-ins per 15 minutes, then lock it for 15 minutes. Independently limit each IP address to 30 login attempts per 15 minutes. Use generic sign-in errors, audit lockouts and suspicious attempts, and apply equivalent limits to Platform Admin, invitation acceptance, and future password-reset endpoints. |
+| 2026-09-29 | Decision | TOTP authenticator-app MFA, recovery codes, and verified MFA-reset procedures are deferred to a later version. Until then, Platform Admin, Owner, and staff accounts rely on the approved 15-character password policy, Argon2 hashing, session controls, and failed-login protections. |
+| 2026-09-29 | Instruction | Record approved planning decisions in the project documents, but batch Git commits rather than creating a commit after every individual decision. |
 | 2026-09-29 | Verification | Step 12B.1 database and API TypeScript checks passed. The Blueprint has not yet been applied in Render, so no service, database, or production deployment has been created. |
+| 2026-09-30 | Readiness | Product owner created a Razorpay test account. No Razorpay credentials have been shared, configured, or committed; the live payment integration has not begun. |
+| 2026-09-30 | Approval | Product owner approved Step 13A Razorpay Test Payments: Platform Admin must be able to charge a gym tenant, and gym tenants must be able to create and share member payment links for UPI or card payment. These are separate payment domains and must not share accounting records. |
+| 2026-09-30 | Implementation | Step 13A added server-created Razorpay test orders, opaque expiring public payment links, server-side checkout verification, signed raw-body webhook verification, idempotent payment capture, a Platform Admin tenant-charge action, and a gym billing member-link action. The local PostgreSQL migration applied successfully. |
+| 2026-09-30 | Incident | Root pnpm commands again requested a Windows `node_modules` purge because of a store mismatch. The reinstall was not approved or performed. Package-local Prisma, Jest, TypeScript, Nest, and Next tools completed generation, tests, checks, migration, and builds without changing dependencies. |
+| 2026-09-30 | Verification | Razorpay test key ID and secret were confirmed present without being displayed. The API runs at local port 4000 and the web app runs at local port 3000. Nest's built-in raw-body mode is used for webhook signature verification, avoiding an unavailable direct Express dependency. |
+| 2026-09-30 | Incident | The sandboxed local API was denied outbound HTTPS access to Razorpay (`EACCES`), which initially appeared as a 500 during test-order creation. The API was restarted with user-approved network access; the same API workflow then created a Razorpay test-mode order with matching INR amount and configured key. |
+| 2026-09-30 | Fix | After a successful Razorpay payment, the public page now labels the disabled action `Payment complete`; `Payment unavailable` is reserved for genuinely expired or revoked links. Web type checking passed after the correction. |
+| 2026-10-01 | Acceptance | Product owner accepted Step 13A Razorpay Test Payments for local test-mode use after successfully completing a member payment. Razorpay webhook delivery and remaining failed/cancelled regression scenarios remain explicit follow-up checks before a paid pilot. |
+| 2026-10-29 | Approval | Product owner approved the Step 13B implementation defaults: Owner-only ordered CSV imports for plans, members, current/future memberships, and opening dues; stable member numbers; 2,000 rows per file; preview; row errors; atomic execution; duplicate protection; audit/history; append-only behavior; and no fabricated payment history. |
+| 2026-10-29 | Implementation | Step 13B local UI, templates, API validation/execution, duplicate protection, import history, audit record, schema, migration, and owner manual were added. Prisma Client generation and the database package TypeScript build succeeded. No test suites or full application builds were run. |
+| 2026-10-29 | Incident | Step 13B migration first failed because local PostgreSQL was stopped; a subsequent sandboxed Prisma invocation returned a schema-engine error. The web and API services remained stopped. |
+| 2026-10-29 | Resolution | Product owner authorized starting the local PostgreSQL Windows service for the migration. With local database access, migration `20261029120000_step13b_csv_imports` applied successfully; Prisma reported all 17 migrations current. Prisma Client generation also succeeded. |
+| 2026-10-29 | Walkthrough startup | API compilation found stale `@gym/database` declarations and an Express application typing gap for raw-body parsing. Exported the new Prisma enum/types, typed the Nest app as `NestExpressApplication`, rebuilt the database package, and started the API successfully. Next.js also started successfully. The web/API are running for the Owner walkthrough; no CSV data has been imported. |
+| 2026-10-29 | Acceptance | Product owner accepted Step 13B for now for local development after reviewing valid preview, row-level validation, and mixed-validity blocking. Successful import, duplicate re-import, and post-import reconciliation are deferred to a later manual test; no import record was created during the walkthrough. |
+| 2026-10-29 | Incident and resolution | The browser initially showed `ERR_CONNECTION_TIMED_OUT` because Next.js was running inside the restricted sandbox. Restarted the web server with local network access; verified HTTP 200 and the Pulse Fitness sign-in page in the browser. |
 
 ## Completed Increment: Step 5 - Member Management
 
@@ -996,6 +1030,433 @@ Implemented deliverables:
   deploy logs, or repository.
 - [ ] Confirm the free database is labelled staging-only and has no customer data.
 
+### Step 12B Decision Tracker
+
+Approved planning decisions:
+
+- [x] Render hosting, with a staging-first deployment approach.
+- [x] Singapore production data region and paid, backed-up Render PostgreSQL.
+- [x] `gymgrowthos.com` as the planned production domain.
+- [x] Cloudflare R2 through an S3-compatible storage boundary.
+- [x] Sentry error monitoring plus Render health checks.
+- [x] Resend transactional email.
+- [x] Local, Staging, and Production environment separation.
+- [x] Feature, staging, release, and main branch flow.
+- [x] First-year capacity and infrastructure-budget assumptions.
+- [x] Password and failed-login protection policy; TOTP MFA deferred.
+
+Decisions still required before production:
+
+- [ ] Decide when to activate the temporary Render staging environment.
+- [ ] Define secrets access, rotation ownership, and emergency revocation steps.
+- [ ] Define backup retention, recovery-point objective, recovery-time objective,
+  and restore-test frequency.
+- [ ] Select paid production Render plans after current pricing is reviewed.
+- [ ] Register `gymgrowthos.com`, choose a registrar/DNS owner, and configure
+  production DNS only when production deployment is approved.
+- [ ] Define GitHub Actions checks, branch protections, and required reviews.
+- [ ] Define Cloudflare R2 bucket names, permitted file types/sizes, retention,
+  and deletion behavior.
+- [ ] Verify the Resend sender domain, sender identity, templates, and delivery
+  rules.
+- [ ] Define CSV import mapping, duplicate rules, dry run, rollback, and audit
+  behavior.
+- [ ] Define production incident ownership, rollback procedure, support access,
+  and audit-log retention.
+- [ ] Define pilot pricing, the target gym segment, and the initial commercial
+  package before taking paid customer commitments.
+
+## Demo Readiness Gate
+
+**Status:** Planning. The product is ready for discovery demonstrations now,
+using only local or seeded demonstration data. It is not yet ready to be
+represented as a production-hosted service.
+
+### Appropriate Demonstration Stages
+
+1. **Discovery demo now:** show the local Pulse Fitness dataset to warm
+   prospects to validate workflows and collect objections. State clearly that
+   WhatsApp delivery, online payments, GST tax invoices, biometric/RFID
+   hardware, and production hosting are not live. CSV imports are accepted for
+   local development; successful-import manual checks remain deferred.
+2. **Sales demo after demo-readiness increment:** use a publicly reachable
+   staging environment, a dedicated synthetic demo gym, and a rehearsed
+   end-to-end story. This is the right stage for serious pilot conversations.
+3. **Paid pilot after production-readiness acceptance:** use production
+   infrastructure, backed-up data, real domain/email, validated imports, and
+   the agreed support/rollback process before accepting real customer data.
+
+### Demo-Readiness Deliverables
+
+- Dedicated synthetic demo tenant with believable members, leads, memberships,
+  invoices, partial payments, check-ins, follow-ups, notifications, and reports.
+- A 12-minute scripted story: lead to follow-up, conversion to member,
+  membership/invoice/payment, QR check-in, renewal risk, and owner report.
+- A two-minute Platform Admin story that provisions a gym and shows strict
+  customer isolation.
+- A clear capability card that separates live features from simulated or
+  deferred integrations.
+- A safe reset procedure that restores the demo tenant after each presentation.
+- A one-page pilot offer with target customer, onboarding assumptions, support
+  boundaries, and feedback questions.
+
+### Market Positioning Direction
+
+The market baseline includes member management, memberships, attendance,
+billing, WhatsApp reminders, online collections, GST, biometric support, and
+imports. Gym Growth OS should not claim superiority merely for offering those
+functions. The recommended initial wedge is **revenue and retention control**:
+
+- show every owner which leads, expiring memberships, overdue invoices, and
+  declining-attendance members need action today;
+- connect lead source, follow-up, conversion, collection, attendance, and
+  renewal outcomes in one auditable operating workflow;
+- give multi-branch owners precise role and branch controls rather than a
+  shared, over-permissioned front-desk account;
+- pair implementation with a reliable onboarding/import process and measurable
+  30/60/90-day outcomes.
+
+The next feature priorities for a market-ready paid pilot are staging
+deployment, live WhatsApp messaging, production Razorpay webhooks and
+reconciliation, and a retention action queue for absent or at-risk members.
+CSV onboarding is implemented locally and needs owner review before staging
+use. These should be delivered as a focused pilot package.
+
+**Approved next increment (Step 13A): Razorpay Test Payments.** This has two
+strictly separated flows: (1) a gym tenant creates and shares a payment link
+for the remaining balance of a member invoice, which the member can pay by UPI
+or card; and (2) a Platform Admin charges a gym tenant for Gym Growth OS.
+Both flows will use test-mode, server-created Razorpay orders, API signature
+verification, and idempotent signed webhook handling. The existing manual
+member-payment workflow remains available. The platform-to-tenant commercial
+billing records will be separate from the gym's member/invoice records.
+
+**Implementation status:** Accepted by the product owner for local Razorpay
+test-mode use. Migration
+`20260930110000_step13a_razorpay_test_payments` adds the required isolated
+platform-charge and member-payment-link records. Test keys and webhook secrets
+must remain in the local `.env` or deployment secret store, never in Git.
+
+### Step 13A Verification Checklist
+
+- [x] Platform Admin can create a one-time tenant charge and copy its link.
+- [x] Authorized gym staff can create and copy an expiring member-invoice link.
+- [x] Public payment page opens Razorpay Standard Checkout, which offers the
+  payment methods enabled for the Razorpay account, including UPI and cards.
+- [x] API creates orders server-side; checkout and webhook signatures are
+  verified before a payment is recorded.
+- [x] Member payment capture is idempotent and only updates the linked gym
+  invoice; Platform Admin capture is kept in platform accounting.
+- [x] Prisma generation, API tests, API type check/build, web type check, and
+  live local API/web startup passed using the existing local package tools.
+- [x] Configure `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` with Razorpay test
+  keys in the local `.env`, restart the API, and verify server-created order
+  creation against Razorpay test mode.
+- [x] Product owner accepted the local Razorpay test-payment workflows after a
+  successful member payment. Failed/cancelled scenarios remain recommended
+  regression checks before paid pilot use.
+- [ ] Configure `RAZORPAY_WEBHOOK_SECRET` only after a public staging URL (or
+  temporary tunnel) exists; subscribe to `payment.captured` and
+  `payment.failed`, then verify retry/idempotency behavior.
+
+### Step 13B - CSV Import and Pilot Onboarding
+
+**Status:** Accepted for local development; successful-import manual testing deferred.
+The product owner approved the defaults on 2026-10-29.
+
+Implemented deliverables:
+
+- Owner-only CSV workflow in four ordered imports: membership plans, members,
+  memberships, and opening dues.
+- Downloadable templates, 2,000-row and 5 MB client limits, preview, row-level
+  validation errors, and explicit confirmation before writing records.
+- Atomic all-or-nothing execution with fresh server-side validation, tenant
+  isolation, stable member-number and content-hash duplicate protection, and
+  idempotent confirmation keys.
+- Imported profiles start as expired until an eligible current membership is
+  assigned; imported member numbers reserve the tenant's generated sequence.
+- Opening dues create open invoices only; no prior payment history is invented.
+- Append-only batch history and one audit event per successful batch. The import
+  screen does not provide rollback or deletion.
+- Migration: `20261029120000_step13b_csv_imports`.
+- DTO shape, responsive layout, data integrity, and project documentation were
+  reviewed by source inspection. No test suites or full application builds were
+  run. Prisma Client generation and the database package TypeScript build
+  completed successfully on 2026-10-29; API watch compilation had zero errors
+  before startup.
+- Migration `20261029120000_step13b_csv_imports` applied successfully on
+  2026-10-29; Prisma reported all 17 migrations current.
+
+### Step 13B Owner Review Checklist
+
+- [ ] Review the remaining three CSV templates and their required columns.
+- [x] Preview a valid file and confirm no records are written before explicit
+  import confirmation.
+- [x] Confirm an invalid duration displays a row error with its cause.
+- [x] Confirm a mixed-validity file shows 1 valid row and 1 error and has no
+  import action.
+- [ ] Import synthetic data in order and confirm generated member numbers do
+  not collide, current memberships activate members, and opening dues appear as
+  unpaid invoices without payment records.
+- [ ] Confirm repeated import attempts are blocked and the successful batch is
+  visible in import history and audit history.
+
+### Step 13C - Pilot Demo Readiness
+
+**Status:** Approved; implementation prepared, owner walkthrough and acceptance pending.
+
+**Scope:**
+
+- Create a dedicated synthetic demo tenant and repeatable fixture refresh that
+  cannot change the existing Pulse Fitness tenant. The refresh is idempotent,
+  tenant-scoped, refuses reserved demo ID ownership mismatches, and does not
+  delete operator-created demo records.
+- Prepare a rehearsed 12-minute story covering lead follow-up, conversion,
+  membership, invoice/payment, QR check-in, renewal risk, and owner reporting.
+- Prepare a two-minute Platform Admin story showing tenant provisioning and
+  isolation, plus a capability card distinguishing local/test, simulated, and
+  deferred features.
+- Prepare a one-page pilot feedback sheet with onboarding assumptions and
+  measurable 30/60/90-day outcomes.
+- Keep the work local. Do not create Render services or start the free
+  database's 30-day period in this increment.
+
+**Acceptance criteria:**
+
+- The demo tenant contains synthetic records only and is clearly separate from
+  Pulse Fitness.
+- Re-running the fixture refresh restores the demo story without changing
+  Pulse Fitness records.
+- The rehearsal can be completed in 12 minutes and includes the listed member
+  journey and owner outcomes.
+- The capability card accurately labels Razorpay test mode, simulated
+  WhatsApp, and production/deferred integrations.
+- The pilot sheet captures target gym, onboarding effort, baseline metrics, and
+  feedback questions.
+
+**Implementation deliverables:**
+
+- `pnpm db:demo:refresh` creates or refreshes the fixed `gymgrowthos-pilot-demo`
+  tenant, Owner, branch, plans, sample members and memberships, synthetic
+  invoices/payment, a lead and follow-up, and a QR-source attendance record.
+- Demo login uses separate `DEMO_OWNER_EMAIL` and `DEMO_OWNER_PASSWORD` values;
+  the refresh never falls back to Pulse Fitness credentials.
+- Runbook, capability card, and pilot feedback sheet are in
+  `docs/pilot-demo/`.
+- The synthetic captured payment is labeled `DEMO` and explicitly records that
+  no real funds were collected. No import or real payment operation is run by
+  fixture refresh.
+
+**Verification and acceptance:**
+
+- [x] Database package and demo refresh script TypeScript checks pass.
+- [x] Local demo refresh succeeded with synthetic current-month Finance data:
+  captured demo collection, three paid expenses, and one unpaid expense.
+- [x] Product owner confirmed the demo Finance page and its sample data look
+  good in the browser.
+- [ ] Run fixture refresh twice and confirm stable counts/records in only the
+  synthetic tenant.
+- [ ] Compare Pulse Fitness tenant and representative records before and after
+  refresh; confirm no changes.
+- [ ] Sign in to the demo tenant and rehearse the 12-minute product flow and
+  optional two-minute Platform Admin story.
+- [ ] Product owner reviews the capability card and pilot feedback sheet.
+- [ ] Product owner accepts Step 13C.
+
+Manual walkthrough and user acceptance are deliberately pending; the product
+owner asked to defer local manual testing until a later stage.
+
+### Step 14A - Expense Tracking and Operational P&L
+
+**Status:** Implemented locally; engineering verification is complete and
+Owner/Accountant walkthrough and product-owner acceptance remain pending.
+Step 13C demo acceptance remains open. Render remains inactive.
+
+**Product gap:** Billing records invoices and collected payments; Reports
+summarizes revenue, collections, dues, and operating activity. There is no
+expense ledger, expense entry workflow, profit calculation, or margin view.
+The current revenue reports alone cannot calculate profit or P&L.
+
+**Goal:** Let authorized gym users record operating expenses and help the Owner
+review collections, paid expenses, estimated operating surplus, and margin by
+date range and branch.
+
+**Recommended MVP accounting basis:** Cash basis. Count successfully captured
+payments net of reversed/refunded payments as cash collected; count expenses
+only when marked paid. Show unpaid expenses separately as upcoming/outstanding
+obligations. Label the result **Operational P&L estimate**, state its date basis,
+and do not present it as audited accounting, a statutory P&L, or a GST report.
+Tax treatment and tax allocation need explicit review before calling the figure
+formal revenue or profit.
+
+**Proposed scope:**
+
+- Expense create/list/detail/update/void workflow with amount, category,
+  branch, expense date, payment date/status, payment method, vendor/reference,
+  description, and optional note.
+- Starter categories: rent, salaries, utilities, equipment, maintenance,
+  marketing, software, supplies, and other; allow tenant-scoped category
+  configuration later if the fixed starter set proves limiting.
+- Owner and Accountant can add/edit/void expenses. Users with finance-read
+  permission can view totals and reports. Enforce tenant and branch scope in the
+  API, not only in the UI.
+- Append-only audit history for creation and edits; void instead of hard-delete.
+- Finance page with period and branch filters, collected income, paid expenses,
+  estimated operating surplus, operating margin, unpaid expense total, category
+  breakdown, monthly trend, and transaction table.
+- CSV export uses the active filters and includes enough detail to reconcile
+  displayed totals. Keep collections and invoiced sales as separate measures.
+- Use integer minor currency units; preserve the original expense and payment
+  records when corrections are made, and record who changed what and when.
+
+**Out of scope for this increment:** double-entry accounting, chart of accounts,
+accounts payable/receivable workflows, bank reconciliation, GST returns or tax
+advice, payroll, depreciation, budgets, recurring expenses, receipt/document
+uploads, and external accounting integrations.
+
+**Implementation phases and acceptance criteria:**
+
+1. **Domain contract and UI sketch:** record the calculation examples, empty and
+   zero-revenue states, and a Finance page sketch. No schema work until this
+   contract is accepted. Deliverable: screens and labels for summary cards,
+   expense table/form, category chart, monthly trend, unpaid obligations, and
+   CSV export.
+2. **Database and migration:** add an `Expense` model with tenant and required
+   branch IDs, category, description, optional vendor/reference/note, integer
+   `amountMinor`, status (`UNPAID`, `PAID`, `VOID`), incurred/due/paid dates,
+   payment method, creator/updater, void reason/actor/time, and timestamps.
+   Add tenant/date, tenant/branch/date, and tenant/status indexes. Use fixed
+   starter categories as a validated enum; tenant-configurable categories are
+   deferred. Migration is additive and preserves all existing billing data.
+3. **Authorization and API:** add `expense.manage` permission for Owner and
+   Accountant; finance-read access is inherited from the existing reporting
+   policy. Add tenant/branch-scoped list, create, update, and void endpoints.
+   Require a branch on every expense. Permit updates only while unpaid; once
+   paid, corrections use a void record with reason plus a replacement entry.
+   Audit create, edit, mark-paid, and void actions with actor, expense ID, and
+   changed fields. Validate positive amounts, allowed categories/status
+   transitions, branch membership, date ordering, and reasons.
+4. **P&L calculation and report API:** add a period/branch-filtered operational
+   summary. Collections use `Payment.paidAt`, include only `CAPTURED`, and
+   exclude `REVERSED`/`REFUNDED`; unpaid and voided expense rows are excluded
+   from paid expenses. Paid expenses use `paidAt`; unpaid expense totals are
+   reported separately. `estimatedSurplus = capturedCollections - paidExpenses`;
+   `estimatedOperatingMarginPercent = estimatedSurplus / capturedCollections *
+   100`, or null when collections are zero. Keep invoice totals and outstanding
+   dues as separate context measures; do not add them to collected income.
+   State clearly that tax allocation and partial refunds are outside this
+   estimate until a reviewed accounting model is added.
+5. **Finance page and export:** add an Owner/Accountant finance workspace with
+   date range and branch filters, summary cards, accessible category/month
+   charts, expense entry/edit/mark-paid/void actions, unpaid obligations, and a
+   detail table. CSV export must use the visible filters and contain the rows
+   and amounts required to reconcile the displayed totals. Show currency using
+   tenant settings and amounts stored in minor units.
+6. **Engineering verification and product-owner walkthrough:** add service and
+   authorization tests for tenant/branch isolation, lifecycle transitions,
+   totals, refunds/reversals, zero collections, date boundaries, and CSV scope;
+   apply migration locally; run relevant checks/builds; review desktop/mobile
+   layout and browser console; then guide the Owner through entry, payment,
+   void/re-entry, and P&L reconciliation. Acceptance remains pending until the
+   Owner confirms the workflow.
+
+**Approved defaults (2026-10-30):**
+
+- Cash-basis operational estimate; not formal accounts, audited P&L, or GST
+  reporting.
+- Owner and Accountant manage expenses; finance-read users may view finance
+  summaries.
+- Paid expenses are corrected by voiding with a reason and re-entering; no
+  silent edits to paid entries.
+- Fixed starter categories: rent, salaries, utilities, equipment, maintenance,
+  marketing, software, supplies, and other.
+- Every expense requires a branch.
+
+**Implementation status:** Expense schema/model, applied local migration, API
+routes and service, Owner/Accountant permission, Finance page, charts, filters,
+forms, status actions, and expense CSV export are implemented. The generated
+Prisma Client was refreshed after a Windows engine-DLL replacement issue. API
+and web typechecks/builds and all API tests passed. The API health endpoint is
+healthy. Synthetic paid and unpaid sample expenses have been added to the
+isolated `gymgrowthos-pilot-demo` fixture, and its captured demo payment is now
+dated within the current month for the Finance default filter. Role-specific UI
+walkthrough and owner acceptance remain outstanding; do not use this increment
+for gym bookkeeping until that review is complete.
+
+**Step 14A acceptance checklist:**
+
+- [x] Prisma schema/client generation completed; additive migration is applied
+  locally (18 migrations current).
+- [x] API and web typechecks/builds pass; API suite passes (16 suites, 54 tests).
+- [ ] Owner can add and edit an unpaid expense with a required branch.
+- [ ] Accountant can manage expenses; finance-read users can view only.
+- [ ] Mark-paid requires a method; paid entries cannot be edited and can be
+  voided only with a reason.
+- [ ] Tenant and assigned-branch restrictions apply to list, change, summary,
+  and export endpoints.
+- [ ] Captured collections, paid expenses, surplus, margin, unpaid total,
+  category totals, and trend reconcile with filtered records.
+- [ ] Reversals/refunds are excluded; zero collections show no margin percentage.
+- [ ] CSV matches filters; desktop/mobile review shows no overflow or console
+  errors.
+- [ ] Product owner completes local walkthrough and accepts Step 14A.
+
+Render activation remains deferred.
+
+| Date | Type | Record |
+| --- | --- | --- |
+| 2026-10-30 | Approval | Product owner approved the Step 13C Pilot Demo Readiness plan. Work remains local; Render activation remains deferred. |
+| 2026-10-30 | Implementation | Added an isolated idempotent synthetic demo fixture refresh command, separate demo Owner environment settings, a 12-minute demo runbook, a capability card, and a pilot feedback sheet. The database refresh has completed; browser rehearsal and acceptance remain pending. |
+| 2026-10-30 | Verification incident | Initial pnpm invocation was blocked by Windows workspace-store symlink permissions. Retried the database typecheck with approved access; it completed without changing the lockfile. Direct TypeScript checks passed for the database package and the demo refresh script. |
+| 2026-10-30 | Step 14A implementation | Added the tenant-scoped Expense model and `20261030140000_step14a_expense_tracking` migration, including Owner/Accountant `expense.manage` permissions. Added create/list/update/mark-paid/void endpoints, cash-basis summary/trend and filtered expense CSV, audit events, and the Finance workspace. Paid expense corrections require void with a reason and re-entry. |
+| 2026-10-30 | Step 14A verification | Prisma Client generated and all 18 migrations applied. API tests passed: 16 suites/54 tests. Database, API, and web typechecks passed; API and web production builds passed; `/v1/health` returned `ok`. Manual Owner/Accountant UI walkthrough and product-owner acceptance remain pending. |
+| 2026-10-30 | Step 14A incident | Windows denied replacing the Prisma engine DLL during generation. With product-owner approval, the API was stopped; the old generated engine was moved aside, normal client generation succeeded, migration applied, and the API health endpoint was confirmed after restart. |
+| 2026-10-30 | Finance route incident | The process on port 4000 was an older API build and returned 404 for `/v1/finance/summary`. Replaced it with the current Step 14A build; the endpoint now returns 401 when requested without authentication, confirming the route is registered and protected. |
+| 2026-10-30 | Finance query fix | The Finance page appended a second `page` and `pageSize` pair to the expense-list query, producing duplicate values that failed validation. Removed the duplicate parameters; web TypeScript check and `git diff --check` pass. |
+| 2026-10-30 | Pilot demo finance data | Extended the idempotent `gymgrowthos-pilot-demo` refresh fixture with synthetic paid rent, utilities, marketing, and an unpaid supplies expense. The synthetic captured payment is dated in the current month so the Finance default date filter shows both collections and expenses. Updated the pilot runbook and capability card; the local fixture refresh succeeded, and browser confirmation remains pending. |
+| 2026-10-30 | Finance demo review | Product owner confirmed the demo Finance page and synthetic sample data look good in the browser. Finance fixture display review is passed; full Step 13C demo rehearsal and Step 14A operational walkthrough remain pending. |
+| 2026-10-30 | Branding implementation | Added tenant brand name/color, migration `20261030170000_tenant_branding`, public workspace branding lookup, Owner-only audited settings, and tenant identity across the login, workspace, invoices/receipts, QR printout, member payment links, and gym reminders. API/web/database typechecks passed; browser and authorization walkthrough remain pending. |
+| 2026-10-30 | Branding API incident and fix | `PATCH /v1/setup/branding` initially returned 404 because an older `node dist/main.js` process occupied port 4000. The current API was compiled and verified after replacing the stale process; the public branding lookup returns the Pulse Fitness brand and the protected PATCH now returns 401 without authentication. Added required development environment variables to the Turbo dev task passthrough because strict filtering had stripped `JWT_SECRET`. |
+| 2026-10-30 | Planning | Product owner requested gym expense tracking and P&L/margin analysis. Review found billing and revenue reports but no expense ledger or profit calculation. Proposed Step 14A as an audited expense workflow and clearly labeled cash-basis operational P&L estimate; approval is pending. |
+| 2026-10-30 | Decision | Product owner approved Step 14A defaults: cash-basis operational estimate, Owner/Accountant expense management, finance-read reporting, void and re-enter paid expense corrections, fixed starter categories, and required branch assignment. |
+| 2026-10-30 | Approval | Product owner approved the detailed Step 14A implementation plan. Development began locally; Render remains inactive. |
+
+### Step 15 - Tenant-aware Gym Branding
+
+**Status:** Implemented locally; additive migration applied; API, web, and
+database TypeScript checks pass. Product-owner browser walkthrough remains
+pending.
+
+Gym Growth OS remains the platform identity. After a user enters a workspace
+slug on login, a public read-only lookup returns only that active tenant's
+display name and approved accent color. After sign-in, the gym's identity
+appears in the sidebar, workspace heading, browser title, invoices, receipts,
+QR credential printout, member payment page, Razorpay checkout label, and gym
+reminder messages. Existing tenant names are used until an Owner sets a
+separate display name.
+
+Only an authenticated gym Owner can change the display name and select from a
+fixed accent-color palette. The API validates the values, scopes changes to the
+authenticated tenant, and records an audit event. Logo upload, custom domains,
+arbitrary CSS/colors, and white-label removal of Gym Growth OS remain deferred.
+
+**Step 15 checklist:**
+
+- [x] Add tenant-scoped brand name and color fields and apply the additive local
+  migration.
+- [x] Add public branding lookup and Owner-only audited update endpoint.
+- [x] Replace the hard-coded Pulse identity in customer-facing login/workspace UI.
+- [x] Apply tenant identity to invoices, receipts, QR printouts, payment links,
+  and gym reminder messages.
+- [x] API, web, and database TypeScript checks pass.
+- [ ] Confirm Pulse Fitness and pilot demo show their own names at login and in
+  the workspace.
+- [ ] Confirm an Owner can save branding and a non-Owner cannot change it.
+- [ ] Confirm member payment pages, invoice/receipt print, and QR print show the
+  tenant branding; check responsive layout and browser console.
+
+Render activation remains deferred.
+
 ## Status Update Rules
 
 Update this file at every review checkpoint:
@@ -1006,3 +1467,123 @@ Update this file at every review checkpoint:
 4. Check completed user-acceptance items only after manual confirmation.
 5. Add known limitations instead of treating deferred work as complete.
 6. Identify exactly one next implementation increment and its boundaries.
+
+## Step 16A — Platform subscription lifecycle (2026-11-22)
+
+Launch decisions: Platform Admin provisions gyms and handles onboarding/support. Public self-service signup and self-service subscription enrollment are deferred to the next version. Current Owners can purchase/renew a provisioned tenant's subscription. Production launch still requires live Razorpay, tenant-owned member-payment accounts, tenant-owned WhatsApp/email, and reviewed legal/customer policies.
+
+Approved INR prices excluding GST: monthly 2,000; quarterly 5,500; half-yearly 10,500; yearly 20,000. One calendar-month trial begins on provisioning without a payment method. No automatic grace period. Expired trial/paid access restricts operational APIs and displays payment access to the Owner. Authenticated billing, session refresh and logout remain available. Platform Admin can approve 1–365 days from approval time with a required reason and audit record. Extensions expire automatically and do not bypass manual suspension or cancellation. Payment never automatically reverses a manual suspension.
+
+Implemented locally: additive trial/paid/override fields, server-priced subscription charges with GST snapshots, Owner plan/payment UI, subscription API enforcement, Admin extension form, and verified Razorpay-capture activation. Captures serialize per tenant and are idempotent; purchased periods extend from the later of now, paid expiry or trial expiry. Unpaid extensions do not add purchased time. Legacy one-off platform charges do not grant subscription time. Existing local tenants receive a fresh one-month trial on migration.
+
+This increment uses explicit Razorpay Checkout purchases/renewals. Recurring mandates, saved payment methods and automatic debits are not implemented; no automatic billing is promised by this increment. Live provider credentials and GST configuration are still required. PLATFORM_GST_RATE_BPS must be explicitly configured with a reviewed rate; a blank value disables checkout. No tax rate has been assumed. This is not a statutory GST invoice implementation.
+
+Migration 20261122120000_platform_subscriptions applied locally (20 migrations current); Prisma Client regenerated and database/API/web TypeScript checks passed. Initial API suite passed 18 suites / 61 tests. Additional access-guard checks and final verification are recorded below when complete. No staging deployment or live charge performed.
+
+Acceptance pending: Owner trial/renewal UI walkthrough; Razorpay test-mode checkout/capture/webhook reconciliation; expiry/restricted staff behavior; Admin timed extension and suspension precedence. Existing services must use the newly compiled API before walkthrough.
+
+Next increment after acceptance: tenant-owned Razorpay account configuration and payment isolation. Email/WhatsApp providers and production operations/legal work remain required before launch.
+
+Final Step 16A checks (2026-11-22): database, API and web TypeScript checks pass; git diff --check passes. Existing/full API run passed 18 suites / 61 tests before the final guard suite was added; final targeted subscription run passed 3 suites / 10 tests. The guard test initially hit the JWT adapter ESM loader in Jest; injecting a mocked adapter resolved the test harness issue. Payment callback checks use mocked provider/database boundaries; live/test-provider round trips and browser walkthrough have not been performed.
+
+## Step 16B — Editable platform plans and GST (2026-11-22)
+
+Implemented locally: Platform Admin > Plans & GST manages the four subscription plan display names, GST-exclusive INR prices, availability and platform-wide GST percentage. Calendar billing intervals remain monthly, quarterly, half-yearly and yearly. The database is the runtime source of truth; PLATFORM_GST_RATE_BPS is superseded and no longer used. Migration 20261122150000_platform_billing_settings seeds the approved prices and leaves GST unset until an Admin explicitly saves a reviewed rate (including zero if applicable).
+
+Settings saves validate all four unique plans, require at least one active plan, and record before/after values with the acting Platform Admin in the audit history. Revision checking prevents stale Admin saves and stale Owner checkout prices. Prices/GST are snapshotted into new charges; existing links, captured payments and purchased periods retain their terms. Disabled plans cannot be newly purchased. UI displays GST and total previews; tenant membership plans and their tax settings remain independent.
+
+Verification: migration applied locally (21 migrations current); Prisma generation and database build succeeded; API/web TypeScript checks and git diff --check pass. Subscription suite passes 4 suites / 16 tests, covering nested validation, Admin route protection, stale saves/purchases, audit payloads and database-driven price/tax snapshots. Live local HTTP checks: health 200, unauthenticated settings 401, authenticated Admin settings 200 with all four approved prices and unset GST, Platform Admin page 200. API and web restarted for walkthrough. Visual browser acceptance and Razorpay provider round-trip remain pending; no GST rate or price was changed in verification.
+
+### Subscription checkout walkthrough fix — 2026-11-22
+
+The latest local test charge was already CAPTURED and the tenant paid-until date was updated. Refreshing subscription status did not reload the Dashboard-owned setup/stats/member data after access restoration. Added an access-restored callback to reload that data on initial access, transition and manual refresh. Pay with Razorpay now opens the Razorpay modal directly, verifies the result server-side and refreshes access/data on success. Removed the intermediate Open secure payment link. Checkout dismissal and verification failures show feedback; no access is granted based only on a browser success callback. Web TypeScript and diff checks pass; mocked checkout flow checks pass for success, dismissal and rejected verification. A fresh real Razorpay test transaction and browser walkthrough remain pending.
+
+### Owner subscription navigation — 2026-11-22
+
+Added an Owner-only Subscription sidebar view within the gym workspace. Paid and Admin-extension subscription details are shown there, while only trial subscriptions show a section on Overview. Expired or unavailable access retains the existing blocking payment/status screen. Shared subscription state keeps checkout, polling, access refresh and workspace restoration consistent across views. Web TypeScript and diff checks pass; browser acceptance remains pending.
+
+### Product-owner approval — subscription walkthrough (2026-11-22)
+
+Product owner approved the reviewed subscription changes: editable Platform Admin plans/GST, direct Razorpay checkout, access/workspace refresh after payment, Owner Subscription sidebar view with trial-only Overview display, and Payment grace until wording with Not granted when absent. This records acceptance of the reviewed local changes. Production payment activation, tenant-owned Razorpay configuration, live tenant messaging/email, and staging/production readiness remain outstanding.
+
+Next implementation increment: tenant-owned Razorpay account configuration and isolated gym membership payment acceptance.
+
+### Payment account architecture decision — 2026-11-22
+
+Product owner selected gym-owned Razorpay accounts for membership payments. Each gym connects its own account; membership payments are processed in that merchant account and settled by Razorpay under its agreement. The platform account remains responsible for platform SaaS subscription collections. Gym membership-payment gateway charges are borne by the gym; the platform bears charges on its own SaaS checkout. Central platform collection, Route-based distributions and platform-operated daily gym payouts are excluded from this increment.
+
+Implementation follows the outlined tenant-specific connection design: Owner-only payment settings, encrypted tenant-scoped OAuth tokens, account/environment binding on payment records, merchant-aware verification and webhooks, and isolation/reconciliation checks. Razorpay Technology Partner registration/application credentials are an external prerequisite for OAuth end-to-end verification. No live account connection or money movement has been performed by recording this decision.
+
+## Step 17A — Gym-owned Razorpay connections (2026-11-30)
+
+User authorized implementing the gym-owned account flow while deferring Razorpay registration and provider testing. Added an Owner Payment settings view with connection readiness, merchant/mode display, connect/reconnect, connection check and disconnect. Platform Admin tenant details show payment readiness without secrets. Missing credentials produce Platform setup pending; no fake connected state is supplied.
+
+Added encrypted tenant/connection/environment-bound OAuth credentials, expiring one-time authorization state bound to the initiating Owner session, authorization-code callback, token refresh, remote disconnect, and signed revocation handling. Separate client credentials and gym webhook secret are required. Owner callbacks return to the fixed workspace URL with a generic result; no authorization codes or tokens are included in the redirect. Setup instructions are in docs/payments/GYM_RAZORPAY_SETUP.md and .env.example.
+
+New membership links bind permanently to their gym connection. Creation, order requests, public Checkout key, client-secret signature verification, and payment API fetches use that connection. Gym webhooks verify the partner secret and account/order/environment association. Platform SaaS charge processing continues through the platform account; its webhook cannot capture gym membership orders. Unknown merchant orders are ignored, and cross-account events rejected. Payment success requires captured provider status, exact order/amount/currency and idempotent accounting. Reconnecting/disconnecting invalidates old unpaid links; captured history and original account bindings are retained. A late captured gym event can reconcile against its original order, subject to invoice-balance checks.
+
+Migration 20261130120000_gym_razorpay_connections applied locally (22 migrations current). Existing unpaid legacy membership links that used the platform account were revoked; any late legacy payments need explicit support reconciliation. Database client generation/build, API/web TypeScript checks and diff checks passed. Full API regression suite passed 21 suites / 83 tests using mocked provider boundaries. No Razorpay registration, real account authorization, network payment, or provider end-to-end test was performed. Local browser walkthrough and product-owner acceptance remain pending.
+
+Direct UPI QR/intent was discussed as an additional proposal, not implemented. A gym UPI ID can receive payments without Razorpay, but this application would require staff to verify the bank credit and record the UPI reference; app return or screenshots cannot mark invoices paid. See the runbook proposal for device/app limitations.
+
+Next checkpoint: product-owner review of local payment settings and readiness; registration and provider testing are deferred at the user's request. Tenant email/WhatsApp and remaining staging/production controls remain outstanding.
+
+## Step 17B — Direct UPI with staff confirmation (2026-11-30)
+
+User approved and requested implementing direct UPI as an additional gym-owned payment option. Added Owner-only receiving UPI ID/payee name/enable settings with optimistic revision checks, account-confirmation acknowledgement and before/after audit. No Razorpay account or credentials are needed for this option; receiving VPA syntax is validated but bank-account ownership is not automatically verified.
+
+Added invoice-bound, expiring direct-UPI requests with cryptographically random hashed tokens and receiving-setting snapshots. Staff can create/share from Members > member profile > Membership payments and from Billing invoice detail. WhatsApp sharing opens a prepared message to the member's Indian mobile number; staff sends from the gym's own account. Screenshots remain in that conversation. Invalid/missing phone numbers fall back to copying the message/link. This does not implement automated WhatsApp delivery or screenshot ingestion.
+
+The public /upi/[token] page displays the gym, invoice amount and receiving details, offers a generic UPI app intent and QR/download/copy fallback, and polls the recorded invoice status. It has no payment-confirmation write API. Expired/disabled/inactive/void/changed-balance requests stop offering payment; settings changes invalidate prior pages. A downloaded QR or copied UPI ID can still receive a late transfer outside this page, so staff must reconcile actual bank credits before asking members to pay again.
+
+Staff confirmation requires actual amount, UTR/reference, date, and explicit verification of the bank credit. The existing Billing manual UPI form also now requires the reference/acknowledgement. Existing ledger/receipt/audit logic records the actor and acknowledgement, supports partial payments, and does not renew membership dates automatically. Canonical references are unique per tenant; transactions and idempotency/branch checks protect against repeat recording. Reversals preserve history while releasing the reservation for authorized correction.
+
+Migration 20261130150000_direct_upi applied locally (23 migrations current); database client generation/build, API/web TypeScript, diff checks, and API/web production builds pass. Full API suite passed 22 suites / 99 tests. A real local database smoke check verified request generation, partial/full payment, duplicate rejection and setting invalidation inside a fully rolled-back synthetic transaction. No message was sent and no actual payment made. Web build emitted an existing CSS alignment compatibility warning but completed successfully.
+
+Acceptance remains pending: Owner settings walkthrough, staff/member desktop/mobile flow, Android/iOS/WhatsApp app-launch behavior, bank payee validation, screenshot reply and receipt review. Actual member testing needs a public HTTPS site/API; localhost links cannot be opened on members' phones. Automated WhatsApp and Razorpay provider verification remain deferred separately. Setup and walkthrough: docs/payments/DIRECT_UPI.md.
+
+Sidebar walkthrough fix (2026-11-30): constrained the gym sidebar to the dynamic viewport height and made its navigation independently scrollable, preserving branding and Sign out. Payment settings and Subscription remain reachable on short desktop/mobile screens. Diff check passed; user browser confirmation pending.
+
+UPI sharing popup redesign (2026-11-30): added an amount summary, primary WhatsApp action, compact copy-link field, collapsed message preview, QR panel, expiry footer and in-dialog clipboard feedback. Desktop layout visually reviewed in the local browser; no WhatsApp message sent and no payment made. Web TypeScript and diff checks passed. Preview saved in outputs/upi-popup.jpg.
+
+Product-owner acceptance (2026-11-30): user confirmed the redesigned UPI payment-request popup looks good. Popup appearance is accepted. End-to-end mobile UPI payment, WhatsApp sharing and bank-credit/receipt walkthrough remain pending.
+
+## 2026-12-07 - Controlled WhatsApp Cloud API demo test
+
+User completed Meta dashboard setup and reported a successful send from Meta's test number. Added a separate real hello_world/en_US test action in Notifications for the isolated gymgrowthos-pilot-demo tenant, with server-only credentials, an explicit recipient allowlist and a single delivery attempt. Existing automated reminders remain simulated. Signed webhooks at /v1/webhooks/whatsapp match the configured WABA, sender, demo tenant, recipient and message ID before updating delivery status. Delivered counts now require confirmed delivery rather than API acceptance.
+
+API/web TypeScript, API build, 16 notification tests and diff checks passed. Credentials have not been configured and no live message was sent by Codex. App-to-phone send, public HTTPS webhook setup and operator acceptance remain pending. Setup: docs/WHATSAPP_DEMO_SETUP.md. Tenant-owned production providers, approved reminder templates and inbound inbox remain separate work.
+
+Pilot walkthrough update (2026-12-07): user configured the send credentials and confirmed a successful real test from the application. App Secret and verification token are now configured locally. API restarted; demo login, Meta sender lookup, local and public HTTPS challenge verification, valid signed empty callbacks and invalid-signature rejection all passed. A temporary Cloudflare Quick Tunnel forwards only the WhatsApp webhook path via the local port-4001 proxy; other application routes are not forwarded by that proxy. Meta dashboard callback registration/messages subscription and a real delivery-status callback remain pending user walkthrough. No additional WhatsApp message was sent by Codex during these checks.
+
+Delivery troubleshooting (2026-12-07): user configured the callback and reported a new real test still showing Sent. Public callback was reachable; sending app's WhatsApp webhook subscription was active, with the correct callback and messages field. The WABA was subscribed to a different app. Subscribed the app that issued the sending token using Meta's WABA subscribed_apps endpoint; Meta returned success and a subsequent read confirmed that app is now subscribed. Existing notification records were not modified. A fresh user test and actual Delivered callback remain pending.
+
+Controlled pilot acceptance (2026-12-07): after correcting the WABA app subscription, user sent a fresh application test and confirmed the status changed to Delivered. App-to-Meta sending, receipt on the test recipient and signed real delivery-status processing have passed the user walkthrough. This acceptance covers the isolated demo hello_world test only. The temporary HTTPS tunnel and current access token are development dependencies; approved membership/payment templates, tenant-owned production credentials, consent and production delivery controls remain outstanding.
+
+Reminder template increment (2026-12-07): submitted gymos_membership_expiry_v1 and gymos_payment_due_v1 as en_US positional Utility templates with synthetic examples. Meta accepted both submissions with Pending status; the running app's new template-status endpoint independently confirmed Pending for both. Notifications now displays review status and lets operators select an approved reminder for a sample test. Backend checks current approval, exact body content and ordered parameters before sending. Scheduled real reminders are prepared behind WHATSAPP_DEMO_REMINDERS_ENABLED, default false, and are limited to the isolated demo tenant and explicitly allowed test recipients. Existing reminder policies/idempotency apply; live payloads snapshot sender/parameters and use one attempt with signed delivery webhooks. Other tenants and nonallowlisted numbers remain simulated.
+
+Verification: API/web TypeScript checks, 27 notification tests across five suites, diff checks, and authenticated runtime template-status/readiness checks passed. No reminder message was sent and real automatic reminders were not enabled. Meta approval, user sample tests reaching Delivered, and an optional controlled scheduled-reminder walkthrough remain pending. Production tenant credentials, consent management, retries/rate limits and durable hosting remain outside this demo increment. Setup and parameter order: docs/WHATSAPP_DEMO_SETUP.md.
+
+WhatsApp ownership decision (2026-12-07): product owner agreed to one Gym Growth OS Meta app/backend integration with separate gym-owned WhatsApp Business Accounts and sender numbers. A shared platform sender for all tenants is not the chosen client onboarding model. Intended Owner workflow is Settings > WhatsApp > Connect using Meta Embedded Signup, with Platform Admin assistance for initial clients and connection support. Platform maintains the app and public webhook; each tenant's authorization, account, sender and templates must be isolated, with credentials kept server-side and encrypted. Customer onboarding depends on the applicable Meta Tech Provider verification and permission/App Review approvals. This records the approved architecture; tenant connection settings and Embedded Signup are not implemented by this decision. Existing isolated demo configuration and pending reminder-template walkthrough remain as previously recorded.
+
+## 2026-12-07 - Gym-owned WhatsApp connection foundation
+
+Implemented Owner-only WhatsApp settings with connect, check, number-registration and local-disconnect workflows, plus read-only Platform Admin readiness. Added an Embedded Signup v4 Cloud API integration using session-bound, hashed, expiring one-use state; server-side code exchange and token app/phone ownership validation; and per-connection AES-256-GCM credentials bound to the gym, connection, app and sender. No client gym falls back to the demo token. Replacing/disconnecting a connection erases its stored credentials, cancels its pending events and invalidates in-flight signup revisions. PINs and OAuth codes are not persisted or returned in readiness responses.
+
+Migration 20261207120000_gym_whatsapp_connections applied locally (24 migrations current), adding connection history, signup states, a tenant revision and an optional notification connection FK. Partial unique indexes prevent active account/sender sharing across gyms and enforce one active connection per gym. Signed delivery webhooks now resolve stored WABA/sender ownership and scope updates by tenant, connection, recipient and message ID; the legacy demo route remains separately scoped. The ignored local .env now has a generated WhatsApp storage key; no secret was displayed or committed.
+
+Verification: full API suite passed 26 suites / 135 tests; API/web TypeScript, API production build, web production build and diff checks passed. Web build retained the existing CSS alignment compatibility warning. Real database isolation/uniqueness checks passed inside fully rolled-back synthetic transactions. Browser walkthrough verified the Owner settings page and navigation at a narrow viewport. Final authenticated runtime check returned HTTP 200 for gym settings, no credential fields, Not connected, and platformReady=false. Existing demo readiness, webhook challenge/signature checks and Meta sender lookup passed. App restarted at localhost:3000 with API on 4000. No new WhatsApp message was sent for this increment.
+
+Connect remains disabled because customer-onboarding activation, Meta app/config IDs and HTTPS application/webhook configuration are not yet complete. Actual Meta Embedded Signup/customer registration, Meta billing, tenant template/send integration, consent/opt-out management, lifecycle revocation handling, durable hosting and production retry/rate limits remain release work. Both demo reminder templates were still Pending at the last runtime check. Setup and limitations: docs/WHATSAPP_GYM_CONNECTIONS.md. Owner review is pending; this is not production-onboarding acceptance.
+
+Owner settings acceptance (2026-12-07): product owner checked the new WhatsApp settings page and confirmed it is okay. The settings-page walkthrough is accepted. Live customer onboarding remains pending Meta platform setup/approvals, HTTPS hosting and an actual Embedded Signup/registration walkthrough; this does not constitute production-onboarding acceptance or reminder-template approval.
+
+Meta business verification update (2026-12-08): product owner uploaded the necessary business documents and reported Meta's business-verification status as In review. Business verification has been submitted, not approved. Tech Provider App Review/Advanced Access and public customer onboarding remain pending. HTTPS hosting, public application/privacy information and review materials can be prepared while verification is reviewed. This status does not establish approval of the separate reminder templates.
+
+### 2026-12-08 — Render staging preparation / connection checkpoint
+
+- User authorized free Render staging. Public operator: Indian Digital Taxpayer. Requested support_gymos@gmail.com is not created yet; reminder scheduled for December 9 at 09:00 IST. Public policy routes remain gated by PUBLIC_SUPPORT_READY=false until the mailbox can receive mail.
+- Prepared Node 24 staging Blueprint for separate API/web services and temporary free Postgres in Singapore, grouped under a staging project environment. Auto-deploy is off. Uses codex/meta-review-staging; local changes have not yet been committed/pushed or applied to Render.
+- Added same-origin /v1 web proxy, guarded privacy/deletion pages, staging configuration validation, migration/admin/synthetic-demo initialization, and initial demo trial setup. No local database contents or existing credentials are copied to hosting. WhatsApp sending/onboarding remain disabled.
+- Verification: web production build and web TypeScript check passed; six staging configuration tests passed. Existing CSS autoprefixer warning remains. Hosted health/login/proxy checks and Blueprint platform validation are still pending.
+- Render plugin installation and Primary connection are confirmed by plugin management. Render service/workspace tools are absent from this chat's available tool list; no Render resource discovery or deployment has occurred. User agreed to refresh/reopen the chat (restart Codex if needed), then continue. Do not assume the workspace or create paid resources.

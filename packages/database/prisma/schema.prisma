@@ -25,6 +25,13 @@ enum PlatformAdminStatus {
   DISABLED
 }
 
+enum ImportKind {
+  PLANS
+  MEMBERS
+  MEMBERSHIPS
+  OPENING_DUES
+}
+
 enum PlatformAuditAction {
   LOGIN
   LOGOUT
@@ -34,6 +41,8 @@ enum PlatformAuditAction {
   REACTIVATE_TENANT
   ARCHIVE_TENANT
   INVITE_OWNER
+  CREATE_TENANT_CHARGE
+  CAPTURE_TENANT_CHARGE
 }
 
 enum MemberStatus {
@@ -81,6 +90,24 @@ enum PaymentMethod {
   UPI
   BANK_TRANSFER
   ONLINE
+  OTHER
+}
+
+enum ExpenseStatus {
+  UNPAID
+  PAID
+  VOID
+}
+
+enum ExpenseCategory {
+  RENT
+  SALARIES
+  UTILITIES
+  EQUIPMENT
+  MAINTENANCE
+  MARKETING
+  SOFTWARE
+  SUPPLIES
   OTHER
 }
 
@@ -196,15 +223,51 @@ enum AuditAction {
   QUEUE_NOTIFICATION
   RETRY_NOTIFICATION
   CANCEL_NOTIFICATION
+  CREATE_EXPENSE
+  UPDATE_EXPENSE
+  MARK_EXPENSE_PAID
+  VOID_EXPENSE
+  UPDATE_GYM_BRANDING
+}
+
+model PlatformBillingSettings {
+  id         String   @id @default("platform")
+  taxRateBps Int?
+  revision   Int      @default(1)
+  updatedAt  DateTime @updatedAt
+}
+
+model PlatformSubscriptionPlan {
+  code          String   @id
+  name          String
+  months        Int
+  subtotalMinor Int
+  isActive      Boolean  @default(true)
+  updatedAt     DateTime @updatedAt
 }
 
 model Tenant {
+  whatsappConnectionRevision Int @default(0)
+  whatsappConnections GymWhatsAppConnection[]
+  whatsappSignupStates GymWhatsAppSignupState[]
+  directUpiId           String?
+  directUpiPayeeName    String?
+  directUpiEnabled      Boolean @default(false)
+  directUpiRevision     Int @default(0)
+  directUpiRequests     DirectUpiRequest[]
+  razorpayConnections   GymRazorpayConnection[]
+  razorpayOAuthStates   GymRazorpayOAuthState[]
   id                    String                 @id @default(cuid())
   name                  String
+  brandName             String?
+  brandColor            String                 @default("#D9F25F")
   slug                  String                 @unique
   status                TenantStatus           @default(TRIAL)
   currency              String                 @default("INR")
   timezone              String                 @default("Asia/Kolkata")
+  trialEndsAt           DateTime?
+  subscriptionPaidUntil DateTime?
+  accessOverrideUntil   DateTime?
   subscriptionPlan      String                 @default("PILOT")
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
@@ -215,6 +278,7 @@ model Tenant {
   memberships           Membership[]
   invoices              Invoice[]
   payments              Payment[]
+  paymentLinks          MemberPaymentLink[]
   checkIns              CheckIn[]
   auditEvents           AuditEvent[]
   authSessions          AuthSession[]
@@ -232,6 +296,10 @@ model Tenant {
   notificationEvents    NotificationEvent[]
   notificationPolicy    NotificationPolicy?
   platformAuditEvents   PlatformAuditEvent[]
+  platformCharges       PlatformCharge[]
+  importBatches         ImportBatch[]
+  importedRows          ImportedRow[]
+  expenses              Expense[]
 
   @@index([status])
 }
@@ -248,6 +316,7 @@ model PlatformAdmin {
   sessions     PlatformAuthSession[]
   auditEvents  PlatformAuditEvent[]
   invitations  StaffInvitation[]     @relation("PlatformInvitationSender")
+  charges      PlatformCharge[]
 }
 
 model PlatformAuthSession {
@@ -298,6 +367,7 @@ model Branch {
   members   Member[]
   checkIns  CheckIn[]
   invoices  Invoice[]
+  expenses  Expense[]
   users     UserBranch[]
   leads     Lead[]
 
@@ -325,6 +395,7 @@ model User {
   invoicesVoided       Invoice[]            @relation("InvoiceVoidUser")
   paymentsRecorded     Payment[]            @relation("PaymentRecorder")
   paymentsReversed     Payment[]            @relation("PaymentReverser")
+  paymentLinksCreated  MemberPaymentLink[]
   checkInsRecorded     CheckIn[]            @relation("CheckInRecorder")
   qrCredentialsIssued  MemberQrCredential[] @relation("QrCredentialIssuer")
   assignedLeads        Lead[]               @relation("LeadAssignee")
@@ -334,6 +405,10 @@ model User {
   leadActivities       LeadActivity[]       @relation("LeadActivityActor")
   notificationsCreated NotificationEvent[]  @relation("NotificationCreator")
   lastLoginAt          DateTime?
+  importBatches        ImportBatch[]
+  expensesCreated     Expense[]             @relation("ExpenseCreator")
+  expensesUpdated     Expense[]             @relation("ExpenseUpdater")
+  expensesVoided      Expense[]             @relation("ExpenseVoider")
 
   @@unique([tenantId, email])
   @@index([tenantId])
@@ -552,6 +627,8 @@ model NotificationPolicy {
 }
 
 model NotificationEvent {
+  whatsappConnectionId String?
+  whatsappConnection GymWhatsAppConnection? @relation(fields: [whatsappConnectionId], references: [id])
   id                String                        @id @default(cuid())
   tenantId          String
   branchId          String?
@@ -590,6 +667,45 @@ model NotificationEvent {
   @@index([tenantId, status, scheduledAt])
   @@index([tenantId, branchId, createdAt])
   @@index([tenantId, subjectType, subjectId])
+}
+
+model GymWhatsAppConnection {
+  id String @id @default(cuid())
+  tenantId String
+  appId String
+  wabaId String
+  phoneNumberId String
+  displayPhoneNumber String
+  verifiedName String
+  status String @default("AUTHORIZED")
+  accessTokenEncrypted String?
+  expiresAt DateTime?
+  lastCheckedAt DateTime?
+  disconnectedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  notifications NotificationEvent[]
+
+  @@index([tenantId, status])
+  @@index([wabaId, phoneNumberId])
+}
+
+model GymWhatsAppSignupState {
+  id String @id @default(cuid())
+  tenantId String
+  userId String
+  sessionId String
+  appId String
+  configId String
+  revision Int
+  stateHash String @unique
+  expiresAt DateTime
+  usedAt DateTime?
+  createdAt DateTime @default(now())
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, expiresAt])
 }
 
 model NotificationDeliveryAttempt {
@@ -680,6 +796,7 @@ model MembershipFreeze {
 }
 
 model Invoice {
+  directUpiRequests DirectUpiRequest[]
   id             String            @id @default(cuid())
   tenantId       String
   branchId       String
@@ -708,10 +825,38 @@ model Invoice {
   voidedBy       User?             @relation("InvoiceVoidUser", fields: [voidedByUserId], references: [id])
   lineItems      InvoiceLineItem[]
   payments       Payment[]
+  paymentLinks   MemberPaymentLink[]
 
   @@unique([tenantId, invoiceNumber])
   @@index([tenantId, status, dueAt])
   @@index([tenantId, branchId, issuedAt])
+}
+
+model MemberPaymentLink {
+  connectionId      String?
+  connection        GymRazorpayConnection? @relation(fields: [connectionId], references: [id])
+  id                String        @id @default(cuid())
+  tenantId          String
+  invoiceId         String
+  createdByUserId   String
+  tokenHash         String        @unique
+  amountMinor       Int
+  currency          String        @default("INR")
+  status            PaymentStatus @default(PENDING)
+  razorpayOrderId   String?       @unique
+  razorpayPaymentId String?       @unique
+  expiresAt         DateTime
+  revokedAt         DateTime?
+  paidAt            DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  tenant            Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invoice           Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  createdBy         User          @relation(fields: [createdByUserId], references: [id])
+
+  @@index([tenantId, invoiceId, status])
+  @@index([connectionId])
+  @@index([expiresAt])
 }
 
 model InvoiceLineItem {
@@ -733,6 +878,7 @@ model InvoiceLineItem {
 }
 
 model Payment {
+  upiReference     String?
   id               String        @id @default(cuid())
   tenantId         String
   invoiceId        String
@@ -756,9 +902,162 @@ model Payment {
   reversedBy       User?         @relation("PaymentReverser", fields: [reversedByUserId], references: [id])
 
   @@unique([tenantId, idempotencyKey])
+  @@unique([tenantId, upiReference])
   @@unique([tenantId, receiptNumber])
   @@index([tenantId, paidAt])
   @@index([tenantId, invoiceId, status])
+}
+
+model Expense {
+  id              String          @id @default(cuid())
+  tenantId        String
+  branchId        String
+  category        ExpenseCategory
+  description     String
+  vendor          String?
+  vendorReference String?
+  note            String?
+  amountMinor     Int
+  status          ExpenseStatus   @default(UNPAID)
+  incurredAt      DateTime
+  dueAt           DateTime?
+  paidAt          DateTime?
+  paymentMethod   PaymentMethod?
+  createdByUserId String
+  updatedByUserId String?
+  voidedByUserId  String?
+  voidedAt        DateTime?
+  voidReason      String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  tenant          Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch          Branch          @relation(fields: [branchId], references: [id])
+  createdBy       User            @relation("ExpenseCreator", fields: [createdByUserId], references: [id])
+  updatedBy       User?           @relation("ExpenseUpdater", fields: [updatedByUserId], references: [id])
+  voidedBy        User?           @relation("ExpenseVoider", fields: [voidedByUserId], references: [id])
+
+  @@index([tenantId, incurredAt])
+  @@index([tenantId, branchId, incurredAt])
+  @@index([tenantId, status, paidAt])
+}
+
+model DirectUpiRequest {
+  id               String @id @default(cuid())
+  tenantId         String
+  invoiceId        String
+  createdByUserId  String
+  tokenHash        String @unique
+  amountMinor      Int
+  upiId            String
+  payeeName        String
+  settingsRevision Int
+  expiresAt        DateTime
+  createdAt        DateTime @default(now())
+  tenant           Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invoice          Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, invoiceId])
+  @@index([expiresAt])
+}
+
+model GymRazorpayConnection {
+  id                    String @id @default(cuid())
+  tenantId              String
+  mode                  String
+  merchantId            String
+  clientId              String
+  publicToken           String
+  accessTokenEncrypted  String?
+  refreshTokenEncrypted String?
+  expiresAt             DateTime
+  refreshExpiresAt      DateTime
+  status                String @default("CONNECTED")
+  lastCheckedAt         DateTime?
+  tokenUpdatedAt        DateTime @default(now())
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  tenant                Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  paymentLinks          MemberPaymentLink[]
+
+  @@index([tenantId, mode, status])
+}
+
+model GymRazorpayOAuthState {
+  id        String @id @default(cuid())
+  tenantId  String
+  userId    String
+  sessionId String
+  mode      String
+  clientId  String
+  stateHash String @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+}
+
+model PlatformCharge {
+  id                     String        @id @default(cuid())
+  tenantId               String
+  createdByPlatformAdminId String?
+  subscriptionMonths     Int?
+  subscriptionPlanCode   String?
+  subtotalMinor          Int?
+  taxRateBps             Int?
+  taxMinor               Int?
+  description            String
+  amountMinor            Int
+  currency               String        @default("INR")
+  status                 PaymentStatus @default(PENDING)
+  tokenHash              String        @unique
+  razorpayOrderId        String?       @unique
+  razorpayPaymentId      String?       @unique
+  dueAt                  DateTime?
+  expiresAt              DateTime
+  paidAt                 DateTime?
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+  tenant                 Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdByPlatformAdmin PlatformAdmin? @relation(fields: [createdByPlatformAdminId], references: [id])
+
+  @@index([tenantId, status, createdAt])
+  @@index([expiresAt])
+}
+
+model ImportBatch {
+  id              String     @id @default(cuid())
+  tenantId        String
+  createdByUserId String
+  kind            ImportKind
+  sourceFileName  String
+  totalRows       Int
+  importedRows    Int
+  idempotencyKey  String
+  payloadHash     String
+  createdAt       DateTime   @default(now())
+  tenant          Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdBy       User       @relation(fields: [createdByUserId], references: [id])
+  rows            ImportedRow[]
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, createdAt])
+}
+
+model ImportedRow {
+  id         String     @id @default(cuid())
+  tenantId   String
+  batchId    String
+  kind       ImportKind
+  rowHash    String
+  targetType String
+  targetId   String
+  createdAt  DateTime   @default(now())
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  batch      ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, kind, rowHash])
+  @@index([batchId])
 }
 
 model CheckIn {

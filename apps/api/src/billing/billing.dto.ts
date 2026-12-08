@@ -1,6 +1,6 @@
 import { PaymentMethod } from "@gym/database";
 import { Type } from "class-transformer";
-import { IsDateString, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from "class-validator";
+import { IsDateString, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min, ValidateIf } from "class-validator";
 
 export class ListInvoicesQueryDto {
   @IsOptional() @IsString() @MaxLength(120) search?: string;
@@ -13,6 +13,7 @@ export class ListInvoicesQueryDto {
 }
 
 export class CapturePaymentDto {
+  @ValidateIf(data => data.method === PaymentMethod.UPI) @IsIn([true]) bankCreditVerified?: boolean;
   @IsString() @IsNotEmpty() invoiceId!: string;
   @IsInt() @Min(1) amountMinor!: number;
   @IsEnum(PaymentMethod) method!: PaymentMethod;

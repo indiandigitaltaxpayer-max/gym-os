@@ -30,18 +30,24 @@ verification evidence, acceptance checklists, and the next review checkpoint.
 The repository includes a staging-only Render Blueprint in `render.yaml`. It
 creates separate web and API services plus a Render Postgres database in the
 Singapore region. The Blueprint is intentionally configured with
-`autoDeploy: false` so every staging deployment is reviewed in Render first.
+`autoDeployTrigger: "off"` so every staging deployment is reviewed in Render first.
 
 1. In Render, select **New > Blueprint** and choose this repository and the
-   `step-12a-platform-admin` branch.
+   `codex/meta-review-staging` branch after the local staging changes are pushed.
 2. Review the three staging resources and enter values when Render requests
-   `PLATFORM_ADMIN_EMAIL` and `PLATFORM_ADMIN_PASSWORD`. These create the
-   first Platform Administrator only; no demo tenant or gym Owner is seeded.
+   `PLATFORM_ADMIN_EMAIL`, `PLATFORM_ADMIN_PASSWORD`, `DEMO_OWNER_EMAIL`, and
+   `DEMO_OWNER_PASSWORD`. Use separate strong passwords and staging-only accounts.
+   The staging entrypoint creates the Platform Administrator and isolated
+   synthetic demo gym with an initial 30-day trial.
 3. Apply the Blueprint, then wait for the database, API, and web deploys to
    complete. Open `/v1/health` on the API URL before opening the web URL.
-4. Update `WEB_ORIGIN` and `NEXT_PUBLIC_API_URL` only if Render assigns names
-   different from the names declared in the Blueprint; save and redeploy both
-   affected services after changing them.
+4. Verify the assigned URLs. If Render adds hostname suffixes, update the API's
+   `WEB_ORIGIN` and web service's `API_PROXY_ORIGIN`, then rebuild the web service.
+   Keep `NEXT_PUBLIC_API_URL=/v1` so browser authentication uses the web origin.
+5. Keep `PUBLIC_SUPPORT_READY=false` until the support mailbox exists and can
+   receive mail. Then confirm the operator/contact details, set it to `true`,
+   rebuild the web service, and verify `/privacy` and `/data-deletion` publicly.
+   WhatsApp onboarding and real outbound messages remain disabled initially.
 
 The free staging database is temporary: it expires after 30 days and does not
 provide backups. Do not use it for real customer data or production service.

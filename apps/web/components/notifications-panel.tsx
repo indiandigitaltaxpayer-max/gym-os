@@ -8,7 +8,8 @@ type Branch = { id: string; name: string };
 type Summary = { total: number; scheduled: number; delivered: number; failed: number; cancelled: number; queueMode: string; provider: string };
 type Template = { id: string; key: string; name: string; kind: string; channel: string; body: string; providerTemplateName?: string | null; locale: string; isActive: boolean };
 type Policy = { renewalReminderDays: number[]; paymentReminderDays: number[]; renewalEnabled: boolean; paymentEnabled: boolean; leadFollowUpEnabled: boolean };
-type Settings = { templates: Template[]; policy: Policy; canManage: boolean };
+type Settings = { templates: Template[]; policy: Policy; canManage: boolean; whatsappPilot?: { available: boolean; ready: boolean } };
+type WhatsAppTemplate = { key: string; name: string; body: string; status: string; ready: boolean };
 type Attempt = { id: string; attemptNumber: number; status: string; provider: string; errorMessage?: string | null; startedAt: string };
 type Event = { id: string; kind: string; channel: string; recipientName: string; recipientAddress: string; renderedBody: string; scheduledAt: string; status: string; attemptCount: number; maxAttempts: number; errorMessage?: string | null; createdAt: string; template?: { name: string } | null; attempts: Attempt[] };
 type Pagination = { page: number; pageSize: number; total: number; totalPages: number };
@@ -31,6 +32,17 @@ export function NotificationsPanel({ branches, onNotice }: { branches: Branch[];
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState<Template | null>(null);
   const [testOpen, setTestOpen] = useState(false);
+  const [pilotBusy, setPilotBusy] = useState(false);
+  const [whatsAppTemplates, setWhatsAppTemplates] = useState<WhatsAppTemplate[]>([]);
+  const [remindersEnabled, setRemindersEnabled] = useState(false);
+  const [pilotTemplate, setPilotTemplate] = useState("hello_world");
+  const loadWhatsAppTemplates = useCallback(async () => {
+    try {
+      const response = await apiFetch("/notifications/whatsapp-templates");
+      if (response.ok) { const body = await response.json(); setWhatsAppTemplates(body.templates); setRemindersEnabled(body.remindersEnabled); }
+      else setWhatsAppTemplates([]);
+    } catch { setWhatsAppTemplates([]); }
+  }, []);
 
   const loadSummary = useCallback(async () => { const response = await apiFetch("/notifications/summary"); if (response.ok) setSummary(await response.json()); }, []);
   const loadSettings = useCallback(async () => { const response = await apiFetch("/notifications/settings"); if (response.ok) setSettings(await response.json()); else onNotice(await responseMessage(response, "Could not load notification settings")); }, [onNotice]);
@@ -45,7 +57,8 @@ export function NotificationsPanel({ branches, onNotice }: { branches: Branch[];
   useEffect(() => { void Promise.all([loadSummary(), loadSettings()]); }, [loadSettings, loadSummary]);
   useEffect(() => { const timer = window.setTimeout(() => void loadEvents(), 180); return () => window.clearTimeout(timer); }, [loadEvents]);
   useEffect(() => { setPage(1); }, [search, status, kind, branchId]);
-  async function refresh() { await Promise.all([loadSummary(), loadSettings(), loadEvents()]); }
+  useEffect(() => { if (settings?.canManage && settings.whatsappPilot?.available) void loadWhatsAppTemplates(); }, [settings?.canManage, settings?.whatsappPilot?.available, loadWhatsAppTemplates]);
+  async function refresh() { await Promise.all([loadSummary(), loadSettings(), loadEvents(), ...(settings?.canManage && settings.whatsappPilot?.available ? [loadWhatsAppTemplates()] : [])]); }
 
   async function runScheduler() {
     const response = await apiFetch("/notifications/run-scheduler", { method: "POST" }); if (!response.ok) return onNotice(await responseMessage(response, "Could not run reminder scheduler"));
@@ -76,7 +89,32 @@ export function NotificationsPanel({ branches, onNotice }: { branches: Branch[];
     if (!response.ok) return onNotice(await responseMessage(response, "Could not queue test notification")); const event = await response.json(); setTestOpen(false); onNotice(`Test notification ${label(event.status).toLowerCase()}`); await refresh();
   }
 
+  async function sendWhatsAppTest(formEvent: FormEvent<HTMLFormElement>) {
+    formEvent.preventDefault(); if (pilotBusy) return;
+    const recipientAddress = String(new FormData(formEvent.currentTarget).get("recipientAddress") ?? "");
+    setPilotBusy(true);
+    try {
+      const response = await apiFetch("/notifications/whatsapp-test", { method: "POST", body: JSON.stringify({ recipientAddress, templateKey: pilotTemplate }) });
+      if (!response.ok) return onNotice(await responseMessage(response, "Could not send WhatsApp test"));
+      const event = await response.json();
+      onNotice(event.status === "FAILED" ? event.errorMessage ?? "WhatsApp test failed" : `WhatsApp test ${label(event.status).toLowerCase()}. Check the recipient's WhatsApp.`);
+      await refresh();
+    } catch { onNotice("Request did not complete. Check WhatsApp and notification history before sending again."); }
+    finally { setPilotBusy(false); }
+  }
+
   return <div className="notifications-workspace">
+    {settings?.canManage && settings.whatsappPilot?.available && <section className="workspace reminder-policy">
+      <div className="section-heading"><div><span className="eyebrow">WHATSAPP CLOUD API</span><h2>Send a real WhatsApp test</h2><small>{settings.whatsappPilot.ready ? "Test connection configured" : "Configure the WhatsApp pilot in the server .env and restart the API"}</small></div></div>
+      <p>Send an approved English template to a verified test recipient. Reminder tests use sample membership and invoice details.</p>
+      <small>{remindersEnabled ? "Real scheduled reminders enabled for allowed demo recipients" : "Real scheduled reminders are off"}</small>
+      {whatsAppTemplates.map(template => <p key={template.key}><strong>{template.key === "membership-renewal" ? "Membership expiry" : "Payment reminder"}</strong>: {label(template.status)}{template.status === "APPROVED" && !template.ready ? " — content does not match" : ""}</p>)}
+      <form onSubmit={(event) => void sendWhatsAppTest(event)}>
+        <label className="full">WhatsApp template<select value={pilotTemplate} onChange={event => setPilotTemplate(event.target.value)} disabled={pilotBusy}><option value="hello_world">Hello World</option>{whatsAppTemplates.map(template => <option key={template.key} value={template.key} disabled={!template.ready}>{template.key === "membership-renewal" ? "Membership expiry" : "Payment reminder"} ({label(template.status)})</option>)}</select></label>
+        <label className="full">Test recipient (country code + number)<input name="recipientAddress" placeholder="91XXXXXXXXXX" inputMode="tel" maxLength={16} required disabled={pilotBusy} /></label>
+        <div className="form-actions full"><button className="primary" type="submit" disabled={!settings.whatsappPilot.ready || pilotBusy || (pilotTemplate !== "hello_world" && !whatsAppTemplates.some(template => template.key === pilotTemplate && template.ready))}><Send size={16} />{pilotBusy ? "Sending..." : "Send WhatsApp test"}</button><button className="secondary" type="button" onClick={() => void refresh()}><RefreshCw size={16} /> Refresh status</button></div>
+      </form>
+    </section>}
     <div className="notifications-topbar"><div><span className="eyebrow">ENGAGEMENT OPERATIONS</span><h2>Notifications</h2><small>{summary?.queueMode === "REDIS" ? "Redis queue" : "Local durable queue"} · {summary?.provider ?? "simulated"} provider</small></div>{settings?.canManage && <div className="topbar-actions"><button className="secondary" onClick={() => setTestOpen(true)}><Send size={16} /> Test send</button><button className="primary" onClick={() => void runScheduler()}><Play size={16} /> Run reminders</button></div>}</div>
     <section className="notification-summary"><article><span>Total</span><strong>{summary?.total ?? 0}</strong><small>Recorded events</small></article><article><span>Scheduled</span><strong>{summary?.scheduled ?? 0}</strong><small>Awaiting delivery</small></article><article><span>Delivered</span><strong>{summary?.delivered ?? 0}</strong><small>Provider accepted</small></article><article><span>Failed</span><strong>{summary?.failed ?? 0}</strong><small>Needs attention</small></article></section>
     <section className="workspace"><div className="section-heading member-heading"><div><span className="eyebrow">DELIVERY LEDGER</span><h2>Notification history</h2><small>{pagination.total} events</small></div>{settings?.canManage && <button className="secondary compact" onClick={() => void processQueue()}><RefreshCw size={15} /> Process queue</button>}</div>

@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Post } from "@nestjs/common";
+import { Body, Controller, Get, Patch, Post } from "@nestjs/common";
 import { TenantId } from "../common/tenant.decorator";
-import { CreateBranchDto, CreatePlanDto } from "./setup.dto";
+import { CreateBranchDto, CreatePlanDto, UpdateBrandingDto } from "./setup.dto";
 import { SetupService } from "./setup.service";
 import { Permission } from "@gym/database";
 import { CurrentUser } from "../auth/current-user.decorator";
@@ -15,6 +15,12 @@ export class SetupController {
   @RequirePermissions(Permission.MEMBER_READ)
   getSetup(@CurrentUser() principal: AuthPrincipal): Promise<unknown> {
     return this.service.getSetup(principal);
+  }
+
+  @Patch("branding")
+  @RequirePermissions(Permission.GYM_CONFIG)
+  updateBranding(@CurrentUser() principal: AuthPrincipal, @Body() dto: UpdateBrandingDto): Promise<unknown> {
+    return this.service.updateBranding(principal, dto);
   }
 
   @Post("branches")

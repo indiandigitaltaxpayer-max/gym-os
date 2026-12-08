@@ -1,10 +1,13 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { AuditAction, DeliveryAttemptStatus, InvoiceStatus, MembershipStatus, NotificationChannel, NotificationKind, NotificationStatus, Permission, Prisma, RoleName } from "@gym/database";
 import { Queue, Worker, type ConnectionOptions } from "bullmq";
+import { randomUUID } from "node:crypto";
 import type { AuthPrincipal } from "../auth/auth.types";
 import { PrismaService } from "../common/prisma.service";
 import { SimulatedNotificationProvider } from "./notification-provider";
 import { ListNotificationsQueryDto, TestNotificationDto, UpdateNotificationPolicyDto, UpdateNotificationTemplateDto } from "./notifications.dto";
+import { HELLO_WORLD_PREVIEW, PILOT_TENANT_ID, pilotConfig, reminderTemplateStatus, requirePilotRecipient, sendPilotTemplate } from "./whatsapp-pilot";
+import { isReminderKey, REMINDER_TEMPLATES, reminderParameters, reminderPreview, type ReminderKey } from "./whatsapp-reminder-templates";
 
 const DEFAULT_TEMPLATES = [
   { key: "membership-renewal", name: "Membership renewal", kind: NotificationKind.MEMBERSHIP_RENEWAL, channel: NotificationChannel.WHATSAPP, body: "Hi {{name}}, your {{plan}} membership at {{gym}} expires on {{date}}. Please contact us to renew." },
@@ -73,11 +76,11 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     return {
       total: grouped.reduce((sum, item) => sum + item._count._all, 0),
       scheduled: count(NotificationStatus.SCHEDULED) + count(NotificationStatus.QUEUED),
-      delivered: count(NotificationStatus.DELIVERED) + count(NotificationStatus.SENT),
+      delivered: count(NotificationStatus.DELIVERED),
       failed: count(NotificationStatus.FAILED),
       cancelled: count(NotificationStatus.CANCELLED),
       queueMode: this.queue ? "REDIS" : "LOCAL",
-      provider: process.env.NOTIFICATION_PROVIDER?.trim() || "simulated",
+      provider: principal.tenantId === PILOT_TENANT_ID && process.env.WHATSAPP_DEMO_REMINDERS_ENABLED === "true" ? "demo WhatsApp + simulated" : "simulated",
     };
   }
 
@@ -87,7 +90,30 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
       this.prisma.notificationTemplate.findMany({ where: { tenantId: principal.tenantId }, orderBy: { name: "asc" } }),
       this.prisma.notificationPolicy.findUnique({ where: { tenantId: principal.tenantId } }),
     ]);
-    return { templates, policy, canManage: principal.permissions.includes(Permission.NOTIFICATION_MANAGE) };
+    return { templates, policy, canManage: principal.permissions.includes(Permission.NOTIFICATION_MANAGE), whatsappPilot: { available: principal.tenantId === PILOT_TENANT_ID, ready: principal.tenantId === PILOT_TENANT_ID && pilotConfig().ready } };
+  }
+
+  async whatsAppTemplates(principal: AuthPrincipal) {
+    if (principal.tenantId !== PILOT_TENANT_ID) throw new NotFoundException("WhatsApp pilot is only available in the demo gym");
+    const keys = Object.keys(REMINDER_TEMPLATES) as ReminderKey[];
+    const results = await Promise.allSettled(keys.map(key => reminderTemplateStatus(key)));
+    return { remindersEnabled: process.env.WHATSAPP_DEMO_REMINDERS_ENABLED === "true", templates: results.map((result, index) => result.status === "fulfilled" ? result.value : { key: keys[index], name: REMINDER_TEMPLATES[keys[index]].name, body: REMINDER_TEMPLATES[keys[index]].body, status: "UNAVAILABLE", ready: false }) };
+  }
+
+  async queueWhatsAppTest(principal: AuthPrincipal, address: string, ipAddress?: string, templateKey = "hello_world") {
+    const { config, phone } = requirePilotRecipient(principal.tenantId, address);
+    if (templateKey !== "hello_world" && !isReminderKey(templateKey)) throw new BadRequestException("Unsupported WhatsApp test template");
+    const reminder = isReminderKey(templateKey) ? { key: templateKey, parameters: [...REMINDER_TEMPLATES[templateKey].examples] } : undefined;
+    if (reminder && !(await reminderTemplateStatus(reminder.key)).ready) throw new BadRequestException("Wait until Meta approves this reminder template before testing");
+    const event = await this.createEvent({
+      tenantId: principal.tenantId, createdByUserId: principal.userId, kind: NotificationKind.CUSTOM, channel: NotificationChannel.WHATSAPP,
+      recipientName: "WhatsApp test recipient", recipientAddress: phone, renderedBody: reminder ? reminderPreview(reminder.key, reminder.parameters) : HELLO_WORLD_PREVIEW,
+      subjectType: "WhatsAppPilot", subjectId: principal.userId, scheduledAt: new Date(), maxAttempts: 1, idempotencyKey: `whatsapp-test:${randomUUID()}`,
+      payload: { whatsappPilot: true, phoneId: config.phoneId, accountId: config.accountId, ...(reminder ? { reminder } : {}) },
+    });
+    await this.prisma.auditEvent.create({ data: { tenantId: principal.tenantId, actorUserId: principal.userId, action: AuditAction.QUEUE_NOTIFICATION, entityType: "NotificationEvent", entityId: event.id, metadata: { whatsappPilot: true }, ipAddress } });
+    if (!this.queue) await this.processDue(principal.tenantId);
+    return this.prisma.notificationEvent.findUnique({ where: { id: event.id }, include: { attempts: true } });
   }
 
   async updateTemplate(principal: AuthPrincipal, templateId: string, dto: UpdateNotificationTemplateDto, ipAddress?: string) {
@@ -141,6 +167,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
 
   async retry(principal: AuthPrincipal, eventId: string, ipAddress?: string) {
     const event = await this.requireEvent(principal, eventId);
+    if (["WhatsAppPilot", "WhatsAppReminder"].includes(event.subjectType)) throw new ConflictException("Check the recipient and create a new WhatsApp test; pilot messages cannot be retried");
     if (event.status !== NotificationStatus.FAILED && event.status !== NotificationStatus.CANCELLED) throw new ConflictException("Only failed or cancelled notifications can be retried");
     const updated = await this.prisma.notificationEvent.update({ where: { id: eventId }, data: { status: NotificationStatus.QUEUED, nextAttemptAt: new Date(), failedAt: null, errorCode: null, errorMessage: null, maxAttempts: Math.max(event.maxAttempts, event.attemptCount + 1) } });
     await this.prisma.auditEvent.create({ data: { tenantId: principal.tenantId, actorUserId: principal.userId, action: AuditAction.RETRY_NOTIFICATION, entityType: "NotificationEvent", entityId: eventId, ipAddress } });
@@ -180,10 +207,14 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
       await this.prisma.notificationEvent.update({ where: { id: eventId }, data: { status: NotificationStatus.CANCELLED, nextAttemptAt: null, errorCode: "TENANT_INACTIVE", errorMessage: "Gym workspace is not active" } });
       return;
     }
-    const attempt = await this.prisma.notificationDeliveryAttempt.create({ data: { tenantId: event.tenantId, eventId, attemptNumber: event.attemptCount, status: DeliveryAttemptStatus.STARTED, provider: "simulated" } });
+    const isPilot = ["WhatsAppPilot", "WhatsAppReminder"].includes(event.subjectType);
+    const attempt = await this.prisma.notificationDeliveryAttempt.create({ data: { tenantId: event.tenantId, eventId, attemptNumber: event.attemptCount, status: DeliveryAttemptStatus.STARTED, provider: isPilot ? "meta-whatsapp" : "simulated" } });
     try {
-      const payload = (event.payload ?? {}) as { simulateFailure?: boolean };
-      const result = await this.provider.send({ recipientAddress: event.recipientAddress, body: event.renderedBody, simulateFailure: payload.simulateFailure });
+      const payload = (event.payload ?? {}) as { simulateFailure?: boolean; phoneId?: string; accountId?: string; reminder?: { key: string; parameters: string[] } };
+      if (event.subjectType === "WhatsAppReminder" && !payload.reminder) throw new BadRequestException("Missing reminder template snapshot");
+      const result = isPilot
+        ? await sendPilotTemplate(event.tenantId, event.recipientAddress, payload.phoneId ?? "", payload.accountId ?? "", payload.reminder)
+        : await this.provider.send({ recipientAddress: event.recipientAddress, body: event.renderedBody, simulateFailure: payload.simulateFailure });
       await this.prisma.$transaction([
         this.prisma.notificationDeliveryAttempt.update({ where: { id: attempt.id }, data: { status: DeliveryAttemptStatus.SENT, provider: result.provider, providerMessageId: result.providerMessageId, completedAt: new Date() } }),
         this.prisma.notificationEvent.update({ where: { id: eventId }, data: { status: result.delivered ? NotificationStatus.DELIVERED : NotificationStatus.SENT, provider: result.provider, providerMessageId: result.providerMessageId, sentAt: new Date(), ...(result.delivered ? { deliveredAt: new Date() } : {}), nextAttemptAt: null, errorCode: null, errorMessage: null } }),
@@ -214,7 +245,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
   private async scheduleTenant(tenantId: string) {
     await this.ensureDefaults(tenantId);
     const [tenant, policy, templates] = await Promise.all([
-      this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, timezone: true, currency: true } }),
+      this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, brandName: true, timezone: true, currency: true } }),
       this.prisma.notificationPolicy.findUnique({ where: { tenantId } }),
       this.prisma.notificationTemplate.findMany({ where: { tenantId, isActive: true } }),
     ]);
@@ -222,6 +253,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     const templateByKey = new Map(templates.map((template) => [template.key, template]));
     let created = 0; let skipped = 0;
     const today = this.localDate(new Date(), tenant.timezone);
+    const gymName = tenant.brandName ?? tenant.name;
 
     if (policy.renewalEnabled) {
       const memberships = await this.prisma.membership.findMany({ where: { tenantId, status: { in: [MembershipStatus.ACTIVE, MembershipStatus.PENDING] }, member: { archivedAt: null } }, include: { member: true, plan: true } });
@@ -229,7 +261,8 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
       if (template) for (const membership of memberships) {
         const days = this.dateDifference(today, this.localDate(membership.endsAt, tenant.timezone));
         if (!policy.renewalReminderDays.includes(days)) continue;
-        const event = await this.createEventIfNew({ tenantId, branchId: membership.member.homeBranchId, templateId: template.id, kind: template.kind, channel: template.channel, recipientName: `${membership.member.firstName} ${membership.member.lastName}`, recipientAddress: membership.member.phone, subjectType: "Membership", subjectId: membership.id, renderedBody: this.render(template.body, { name: membership.member.firstName, plan: membership.plan.name, gym: tenant.name, date: this.displayDate(membership.endsAt, tenant.timezone) }), scheduledAt: new Date(), idempotencyKey: `renewal:${membership.id}:${days}:${today}`, payload: { daysUntilExpiry: days } });
+        const values = { name: membership.member.firstName, plan: membership.plan.name, gym: gymName, date: this.displayDate(membership.endsAt, tenant.timezone) };
+        const event = await this.createEventIfNew({ tenantId, branchId: membership.member.homeBranchId, templateId: template.id, kind: template.kind, channel: template.channel, recipientName: `${membership.member.firstName} ${membership.member.lastName}`, recipientAddress: membership.member.phone, subjectType: "Membership", subjectId: membership.id, renderedBody: this.render(template.body, values), scheduledAt: new Date(), idempotencyKey: `renewal:${membership.id}:${days}:${today}`, payload: { daysUntilExpiry: days }, ...this.liveReminder(tenantId, membership.member.phone, "membership-renewal", values) });
         event ? created += 1 : skipped += 1;
       }
     }
@@ -241,7 +274,8 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
         const overdueDays = this.dateDifference(this.localDate(invoice.dueAt, tenant.timezone), today);
         if (!policy.paymentReminderDays.includes(overdueDays)) continue;
         const dueState = overdueDays === 0 ? "due today" : `${overdueDays} days overdue`;
-        const event = await this.createEventIfNew({ tenantId, branchId: invoice.branchId, templateId: template.id, kind: template.kind, channel: template.channel, recipientName: `${invoice.member.firstName} ${invoice.member.lastName}`, recipientAddress: invoice.member.phone, subjectType: "Invoice", subjectId: invoice.id, renderedBody: this.render(template.body, { name: invoice.member.firstName, amount: this.money(invoice.totalMinor - invoice.paidMinor, tenant.currency), invoiceNumber: invoice.invoiceNumber, gym: tenant.name, dueState }), scheduledAt: new Date(), idempotencyKey: `payment:${invoice.id}:${overdueDays}:${today}`, payload: { overdueDays } });
+        const values = { name: invoice.member.firstName, amount: this.money(invoice.totalMinor - invoice.paidMinor, tenant.currency), invoiceNumber: invoice.invoiceNumber, gym: gymName, dueState, date: this.displayDate(invoice.dueAt, tenant.timezone) };
+        const event = await this.createEventIfNew({ tenantId, branchId: invoice.branchId, templateId: template.id, kind: template.kind, channel: template.channel, recipientName: `${invoice.member.firstName} ${invoice.member.lastName}`, recipientAddress: invoice.member.phone, subjectType: "Invoice", subjectId: invoice.id, renderedBody: this.render(template.body, values), scheduledAt: new Date(), idempotencyKey: `payment:${invoice.id}:${overdueDays}:${today}`, payload: { overdueDays }, ...this.liveReminder(tenantId, invoice.member.phone, "payment-due", values) });
         event ? created += 1 : skipped += 1;
       }
     }
@@ -260,6 +294,17 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
   private async createEventIfNew(data: Prisma.NotificationEventUncheckedCreateInput) {
     try { return await this.createEvent(data); }
     catch (error) { if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return null; throw error; }
+  }
+
+  private liveReminder(tenantId: string, recipient: string, key: ReminderKey, values: Record<string, string>): Partial<Prisma.NotificationEventUncheckedCreateInput> {
+    if (tenantId !== PILOT_TENANT_ID || process.env.WHATSAPP_DEMO_REMINDERS_ENABLED !== "true") return {};
+    const config = pilotConfig();
+    const phone = recipient.trim().replace(/^\+/, "");
+    const normalized = /^\d{10}$/.test(phone) ? `91${phone}` : phone;
+    if (!config.ready || !config.recipients.includes(normalized)) return {};
+    const parameters = reminderParameters(key, values);
+    return { subjectType: "WhatsAppReminder", recipientAddress: normalized, renderedBody: reminderPreview(key, parameters), maxAttempts: 1,
+      payload: { whatsappPilot: true, phoneId: config.phoneId, accountId: config.accountId, reminder: { key, parameters } } };
   }
 
   private async createEvent(data: Prisma.NotificationEventUncheckedCreateInput) {

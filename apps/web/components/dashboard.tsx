@@ -1,4 +1,6 @@
 "use client";
+import { SubscriptionAccess, SubscriptionPanel } from "./subscription-access";
+
 
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -8,9 +10,12 @@ import {
   CalendarDays,
   CreditCard,
   ChartNoAxesCombined,
+  FileSpreadsheet,
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageCircle,
+  Paintbrush,
   Plus,
   Search,
   Settings,
@@ -30,8 +35,13 @@ import { AttendancePanel } from "./attendance-panel";
 import { LeadsPanel } from "./leads-panel";
 import { NotificationsPanel } from "./notifications-panel";
 import { ReportsPanel } from "./reports-panel";
+import { ImportsPanel } from "./imports-panel";
+import { FinancePanel } from "./finance-panel";
+import { PaymentSettingsPanel } from "./payment-settings-panel";
+import { BrandingPanel } from "./branding-panel";
+import { WhatsAppSettingsPanel } from "./whatsapp-settings-panel";
 
-type Setup = { name: string; currency: string; branches: { id: string; name: string }[]; plans: { id: string; name: string; priceMinor: number }[] };
+type Setup = { name: string; brandName: string | null; brandColor: string; currency: string; branches: { id: string; name: string }[]; plans: { id: string; name: string; priceMinor: number }[] };
 type Stats = { activeMembers: number; checkInsToday: number; outstandingMinor: number | null; revenueThisMonthMinor: number | null; recentCheckIns: { id: string; checkedInAt: string; member: { firstName: string; lastName: string; memberNumber: string }; branch: { name: string } }[]; dueFollowUps: { id: string; dueAt: string; purpose: string; lead: { id: string; firstName: string; lastName: string; phone: string; stage: string } }[] };
 type Member = { id: string; homeBranchId: string; memberNumber: string; firstName: string; lastName: string; phone: string; status: string; memberships: { endsAt: string; plan: { name: string } }[] };
 type AuthUser = { userId: string; name: string; email: string; roles: string[]; permissions: string[]; branchIds: string[] };
@@ -41,7 +51,7 @@ const money = (minor = 0) => new Intl.NumberFormat("en-IN", { style: "currency",
 export function Dashboard() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [view, setView] = useState<"overview" | "members" | "memberships" | "billing" | "attendance" | "leads" | "notifications" | "reports" | "staff">("overview");
+  const [view, setView] = useState<"overview" | "members" | "memberships" | "billing" | "attendance" | "leads" | "notifications" | "reports" | "finance" | "staff" | "imports" | "branding" | "subscription" | "payment-settings" | "whatsapp-settings">(() => { const requested = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("view") : null; return requested === "whatsapp-settings" ? "whatsapp-settings" : requested === "payment-settings" ? "payment-settings" : "overview"; });
   const [invitationToken] = useState(() => typeof window === "undefined" ? undefined : new URLSearchParams(window.location.search).get("invite") ?? undefined);
   const [setup, setSetup] = useState<Setup | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
@@ -71,6 +81,9 @@ export function Dashboard() {
 
   useEffect(() => { void authenticate(); }, [authenticate]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (setup) document.title = `${setup.brandName?.trim() || setup.name} | Gym Growth OS`;
+  }, [setup]);
 
   async function addMember(formData: FormData) {
     const response = await apiFetch("/members", {
@@ -101,6 +114,7 @@ export function Dashboard() {
 
   const filtered = members.filter((member) => `${member.firstName} ${member.lastName} ${member.phone}`.toLowerCase().includes(query.toLowerCase()));
   const can = (permission: string) => user?.permissions.includes(permission) ?? false;
+  const brandName = setup?.brandName?.trim() || setup?.name || "Gym Growth OS";
 
   async function logout() {
     await apiFetch("/auth/logout", { method: "POST" }, false);
@@ -111,9 +125,10 @@ export function Dashboard() {
   if (!user) return <LoginScreen invitationToken={invitationToken} onAuthenticated={authenticate} />;
 
   return (
-    <div className="shell">
+    <SubscriptionAccess onAccessRestored={() => void load()} owner={user.roles.includes("Owner")} logout={() => void logout()}><div className="shell gym-shell" style={{ "--gym-brand-color": setup?.brandColor ?? "#D41514" } as React.CSSProperties}>
       <aside className={`sidebar${navOpen ? " open" : ""}`}>
-        <div className="brand"><span className="brand-mark">P</span><span>Pulse</span></div>
+        <div className="brand"><span className="brand-mark">{brandName.slice(0, 1).toUpperCase()}</span><span>{brandName}</span></div>
+        <div className="platform-brand">Gym Growth OS</div>
         <nav aria-label="Primary navigation">
           <button className={view === "overview" ? "active" : ""} onClick={() => { setView("overview"); setNavOpen(false); }}><LayoutDashboard size={18} /> Overview</button>
           <button className={view === "members" ? "active" : ""} onClick={() => { setView("members"); setNavOpen(false); }}><Users size={18} /> Members</button>
@@ -123,7 +138,13 @@ export function Dashboard() {
           {can("lead.read") && <button className={view === "leads" ? "active" : ""} onClick={() => { setView("leads"); setNavOpen(false); }}><Target size={18} /> Leads</button>}
           {can("notification.read") && <button className={view === "notifications" ? "active" : ""} onClick={() => { setView("notifications"); setNavOpen(false); }}><Bell size={18} /> Notifications</button>}
           {(can("report.operations.read") || can("report.finance.read")) && <button className={view === "reports" ? "active" : ""} onClick={() => { setView("reports"); setNavOpen(false); }}><ChartNoAxesCombined size={18} /> Reports</button>}
+          {can("finance.read") && <button className={view === "finance" ? "active" : ""} onClick={() => { setView("finance"); setNavOpen(false); }}><WalletCards size={18} /> Finance</button>}
           {(can("staff.manage") || can("staff.manage.limited")) && <button className={view === "staff" ? "active" : ""} onClick={() => { setView("staff"); setNavOpen(false); }}><UserRoundPlus size={18} /> Staff</button>}
+          {user.roles.includes("Owner") && <button className={view === "imports" ? "active" : ""} onClick={() => { setView("imports"); setNavOpen(false); }}><FileSpreadsheet size={18} /> Import data</button>}
+          {user.roles.includes("Owner") && <button className={view === "branding" ? "active" : ""} onClick={() => { setView("branding"); setNavOpen(false); }}><Paintbrush size={18} /> Gym branding</button>}
+          {user.roles.includes("Owner") && <button className={view === "subscription" ? "active" : ""} onClick={() => { setView("subscription"); setNavOpen(false); }}><CreditCard size={18} /> Subscription</button>}
+          {user.roles.includes("Owner") && <button className={view === "payment-settings" ? "active" : ""} onClick={() => { setView("payment-settings"); setNavOpen(false); }}><Settings size={18} /> Payment settings</button>}
+          {user.roles.includes("Owner") && <button className={view === "whatsapp-settings" ? "active" : ""} onClick={() => { setView("whatsapp-settings"); setNavOpen(false); }}><MessageCircle size={18} /> WhatsApp settings</button>}
         </nav>
         <button className="settings" onClick={() => void logout()}><LogOut size={18} /> Sign out</button>
       </aside>
@@ -132,13 +153,18 @@ export function Dashboard() {
       <main>
         <header>
           <button className="icon-button menu" aria-label="Open navigation" onClick={() => setNavOpen(true)}><Menu size={20} /></button>
-          <div><span className="eyebrow">WORKSPACE</span><h1>{setup?.name ?? "Gym operations"}</h1></div>
+          <div><span className="eyebrow">WORKSPACE</span><h1>{brandName}</h1></div>
           <div className="header-actions"><div className="signed-in"><strong>{user.name}</strong><small>{user.roles.join(", ")}</small></div>{view === "overview" && can("member.write") && <button className="primary" onClick={() => setOpen(true)}><UserRoundPlus size={17} /> Add member</button>}</div>
         </header>
 
         {notice && <button className="notice" onClick={() => setNotice("")}>{notice}<X size={15} /></button>}
 
-        {view === "overview" ? <>
+        {view === "overview" && user.roles.includes("Owner") && <SubscriptionPanel trialOnly />}
+        {view === "whatsapp-settings" && user.roles.includes("Owner") ? <WhatsAppSettingsPanel /> : view === "payment-settings" && user.roles.includes("Owner") ? <PaymentSettingsPanel /> : view === "subscription" && user.roles.includes("Owner") ? <SubscriptionPanel /> : view === "overview" ? <>
+        <section className="overview-hero" aria-label="Workspace overview">
+          <div className="overview-hero-content"><span className="eyebrow">YOUR GYM, IN MOTION</span><h2>Make every day count.</h2><p>A clear view of your people, your floor, and what needs your attention.</p></div>
+          <span className="overview-hero-index">01 / OPERATIONS</span>
+        </section>
         <section className="summary" id="overview">
           <article><div className="metric-icon green"><Users size={19} /></div><span>Active members</span><strong>{stats?.activeMembers ?? 0}</strong><small><ArrowUpRight size={13} /> Current memberships</small></article>
           <article><div className="metric-icon coral"><Activity size={19} /></div><span>Check-ins today</span><strong>{stats?.checkInsToday ?? 0}</strong><small>Across all branches</small></article>
@@ -180,7 +206,7 @@ export function Dashboard() {
           </div>
         </section>
         {can("lead.read") && <section className="recent due-followups"><div className="section-heading"><div><span className="eyebrow">MY CRM TASKS</span><h2>Due follow-ups</h2></div><button className="secondary compact" onClick={() => setView("leads")}>Open leads</button></div><div className="checkin-list">{stats?.dueFollowUps.map((item) => <div className="checkin" key={item.id}><span className="avatar"><Target size={15} /></span><div><strong>{item.lead.firstName} {item.lead.lastName}</strong><small>{item.purpose} · {item.lead.phone}</small></div><time className={new Date(item.dueAt) < new Date() ? "overdue-text" : ""}>{new Date(item.dueAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time></div>)}{!stats?.dueFollowUps.length && <p className="empty-block">No follow-ups are due today.</p>}</div></section>}
-        </> : view === "members" ? <MemberPanel branches={setup?.branches ?? []} canWrite={can("member.write")} canSell={can("membership.sell")} canManageMemberships={user.roles.some((role) => role === "Owner" || role === "Manager")} canReadBilling={can("payment.read")} onNotice={setNotice} /> : view === "memberships" ? <MembershipPanel canConfigure={can("gym.configure")} onNotice={setNotice} /> : view === "billing" ? <BillingPanel branches={setup?.branches ?? []} currency={setup?.currency ?? "INR"} canWrite={can("payment.write")} canViewSummary={can("finance.read")} canVoid={user.roles.includes("Owner")} canReverse={user.roles.some((role) => role === "Owner" || role === "Accountant")} onNotice={setNotice} /> : view === "attendance" ? <AttendancePanel branches={setup?.branches ?? []} onNotice={setNotice} onAttendanceChanged={load} /> : view === "leads" ? <LeadsPanel currentUserId={user.userId} onNotice={setNotice} onLeadsChanged={load} /> : view === "notifications" ? <NotificationsPanel branches={setup?.branches ?? []} onNotice={setNotice} /> : view === "reports" ? <ReportsPanel branches={setup?.branches ?? []} currency={setup?.currency ?? "INR"} canOperations={can("report.operations.read")} canFinance={can("report.finance.read")} onNotice={setNotice} /> : <StaffPanel currentUserId={user.userId} onNotice={setNotice} />}
+        </> : view === "members" ? <MemberPanel canRecordPayments={can("payment.write")} branches={setup?.branches ?? []} canWrite={can("member.write")} canSell={can("membership.sell")} canManageMemberships={user.roles.some((role) => role === "Owner" || role === "Manager")} canReadBilling={can("payment.read")} onNotice={setNotice} /> : view === "memberships" ? <MembershipPanel canConfigure={can("gym.configure")} onNotice={setNotice} /> : view === "billing" ? <BillingPanel branches={setup?.branches ?? []} currency={setup?.currency ?? "INR"} canWrite={can("payment.write")} canViewSummary={can("finance.read")} canVoid={user.roles.includes("Owner")} canReverse={user.roles.some((role) => role === "Owner" || role === "Accountant")} onNotice={setNotice} /> : view === "attendance" ? <AttendancePanel branches={setup?.branches ?? []} brandName={brandName} onNotice={setNotice} onAttendanceChanged={load} /> : view === "leads" ? <LeadsPanel currentUserId={user.userId} onNotice={setNotice} onLeadsChanged={load} /> : view === "notifications" ? <NotificationsPanel branches={setup?.branches ?? []} onNotice={setNotice} /> : view === "reports" ? <ReportsPanel branches={setup?.branches ?? []} currency={setup?.currency ?? "INR"} canOperations={can("report.operations.read")} canFinance={can("report.finance.read")} onNotice={setNotice} /> : view === "finance" ? <FinancePanel branches={setup?.branches ?? []} currency={setup?.currency ?? "INR"} canManage={can("expense.manage")} onNotice={setNotice} /> : view === "imports" ? <ImportsPanel onNotice={setNotice} /> : view === "branding" && setup ? <BrandingPanel initialName={brandName} initialColor={setup.brandColor} onUpdated={(name, color) => setSetup({ ...setup, brandName: name, brandColor: color })} /> : <StaffPanel currentUserId={user.userId} onNotice={setNotice} />}
       </main>
 
       {open && <div className="modal-backdrop" role="presentation" onMouseDown={() => setOpen(false)}>
@@ -197,6 +223,6 @@ export function Dashboard() {
         </div>
       </div>}
 
-    </div>
+    </div></SubscriptionAccess>
   );
 }

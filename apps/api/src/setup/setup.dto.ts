@@ -1,4 +1,4 @@
-import { IsInt, IsNotEmpty, IsOptional, IsString, Min } from "class-validator";
+import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength, Min } from "class-validator";
 
 export class CreateBranchDto {
   @IsString() @IsNotEmpty() name!: string;
@@ -11,5 +11,10 @@ export class CreatePlanDto {
   @IsInt() @Min(1) durationDays!: number;
   @IsInt() @Min(0) priceMinor!: number;
   @IsOptional() @IsInt() @Min(0) taxRateBps?: number;
+}
+
+export class UpdateBrandingDto {
+  @IsString() @IsNotEmpty() @MaxLength(80) brandName!: string;
+  @IsString() @IsIn(["#D9F25F", "#70D6A5", "#68B7F8", "#FFB86B", "#C4A1FF"]) brandColor!: string;
 }
 

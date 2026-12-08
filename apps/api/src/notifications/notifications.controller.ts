@@ -4,7 +4,7 @@ import type { Request } from "express";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { RequirePermissions } from "../auth/permissions.decorator";
 import type { AuthPrincipal } from "../auth/auth.types";
-import { ListNotificationsQueryDto, TestNotificationDto, UpdateNotificationPolicyDto, UpdateNotificationTemplateDto } from "./notifications.dto";
+import { ListNotificationsQueryDto, TestNotificationDto, UpdateNotificationPolicyDto, UpdateNotificationTemplateDto, WhatsAppTestDto } from "./notifications.dto";
 import { NotificationsService } from "./notifications.service";
 
 @Controller("notifications")
@@ -34,6 +34,12 @@ export class NotificationsController {
 
   @Post("test") @RequirePermissions(Permission.NOTIFICATION_MANAGE)
   test(@CurrentUser() principal: AuthPrincipal, @Body() dto: TestNotificationDto, @Req() request: Request) { return this.service.queueTest(principal, dto, request.ip); }
+
+  @Post("whatsapp-test") @RequirePermissions(Permission.NOTIFICATION_MANAGE)
+  whatsappTest(@CurrentUser() principal: AuthPrincipal, @Body() dto: WhatsAppTestDto, @Req() request: Request) { return this.service.queueWhatsAppTest(principal, dto.recipientAddress, request.ip, dto.templateKey); }
+
+  @Get("whatsapp-templates") @RequirePermissions(Permission.NOTIFICATION_MANAGE)
+  whatsAppTemplates(@CurrentUser() principal: AuthPrincipal) { return this.service.whatsAppTemplates(principal); }
 
   @Post(":eventId/retry") @RequirePermissions(Permission.NOTIFICATION_MANAGE)
   retry(@CurrentUser() principal: AuthPrincipal, @Param("eventId") eventId: string, @Req() request: Request) { return this.service.retry(principal, eventId, request.ip); }

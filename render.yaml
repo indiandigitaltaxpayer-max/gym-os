@@ -1,55 +1,87 @@
-services:
-  - type: web
-    name: gym-growth-os-api-staging
-    runtime: node
-    region: singapore
-    plan: free
-    autoDeploy: false
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @gym/database exec prisma generate && pnpm --filter @gym/database build && pnpm --filter @gym/api build
-    # Free services do not support Render pre-deploy commands. For staging,
-    # idempotent migrations and first Platform Admin bootstrap run before the
-    # single API process. This does not seed a demo tenant or gym Owner.
-    startCommand: pnpm --filter @gym/database exec prisma migrate deploy && pnpm --filter @gym/database bootstrap:platform && pnpm --filter @gym/api start
-    healthCheckPath: /v1/health
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: DATABASE_URL
-        fromDatabase:
-          name: gym-growth-os-db-staging
-          property: connectionString
-      - key: WEB_ORIGIN
-        value: https://gym-growth-os-web-staging.onrender.com
-      - key: JWT_SECRET
-        generateValue: true
-      - key: PLATFORM_JWT_SECRET
-        generateValue: true
-      - key: PLATFORM_ADMIN_EMAIL
-        sync: false
-      - key: PLATFORM_ADMIN_PASSWORD
-        sync: false
-      - key: PLATFORM_ADMIN_NAME
-        value: Platform Administrator
-      - key: NOTIFICATION_PROVIDER
-        value: simulated
+projects:
+  - name: Gym Growth OS
+    environments:
+      - name: staging
+        # Free, synthetic-data staging only. No paid instances or live messaging are enabled.
+        # Verify assigned public URLs after creation; update WEB_ORIGIN/API_PROXY_ORIGIN
+        # and rebuild the web service if Render adds a hostname suffix.
+        services:
+          - type: web
+            name: gym-growth-os-api-staging
+            runtime: node
+            region: singapore
+            plan: free
+            autoDeployTrigger: "off"
+            branch: codex/meta-review-staging
+            buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @gym/database generate && pnpm --filter @gym/database build && pnpm --filter @gym/api build
+            startCommand: node scripts/start-staging.mjs
+            healthCheckPath: /v1/health
+            envVars:
+              - key: NODE_ENV
+                value: production
+              - key: DATABASE_URL
+                fromDatabase:
+                  name: gym-growth-os-db-staging
+                  property: connectionString
+              - key: WEB_ORIGIN
+                value: https://gym-growth-os-web-staging.onrender.com
+              - key: JWT_SECRET
+                generateValue: true
+              - key: PLATFORM_JWT_SECRET
+                generateValue: true
+              - key: WHATSAPP_CREDENTIALS_KEY
+                generateValue: true
+              - key: PAYMENT_CREDENTIALS_KEY
+                generateValue: true
+              - key: PLATFORM_ADMIN_EMAIL
+                sync: false
+              - key: PLATFORM_ADMIN_PASSWORD
+                sync: false
+              - key: PLATFORM_ADMIN_NAME
+                value: Platform Administrator
+              - key: STAGING_DEMO_ENABLED
+                value: "true"
+              - key: DEMO_OWNER_EMAIL
+                sync: false
+              - key: DEMO_OWNER_PASSWORD
+                sync: false
+              - key: NOTIFICATION_PROVIDER
+                value: simulated
+              - key: WHATSAPP_PILOT_ENABLED
+                value: "false"
+              - key: WHATSAPP_DEMO_REMINDERS_ENABLED
+                value: "false"
+              - key: WHATSAPP_CUSTOMER_ONBOARDING_ENABLED
+                value: "false"
 
-  - type: web
-    name: gym-growth-os-web-staging
-    runtime: node
-    region: singapore
-    plan: free
-    autoDeploy: false
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @gym/database exec prisma generate && pnpm --filter @gym/web build
-    startCommand: pnpm --filter @gym/web start
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: NEXT_PUBLIC_API_URL
-        value: https://gym-growth-os-api-staging.onrender.com/v1
+          - type: web
+            name: gym-growth-os-web-staging
+            runtime: node
+            region: singapore
+            plan: free
+            autoDeployTrigger: "off"
+            branch: codex/meta-review-staging
+            # The web build needs Prisma generation for workspace install hooks, but no database access.
+            buildCommand: corepack enable && DATABASE_URL=postgresql://unused:unused@localhost:5432/unused pnpm install --frozen-lockfile && DATABASE_URL=postgresql://unused:unused@localhost:5432/unused pnpm --filter @gym/database generate && pnpm --filter @gym/web build
+            startCommand: pnpm --filter @gym/web start
+            envVars:
+              - key: NODE_ENV
+                value: production
+              - key: NEXT_PUBLIC_API_URL
+                value: /v1
+              - key: API_PROXY_ORIGIN
+                value: https://gym-growth-os-api-staging.onrender.com
+              - key: PUBLIC_OPERATOR_NAME
+                value: Indian Digital Taxpayer
+              - key: PUBLIC_SUPPORT_EMAIL
+                value: support_gymos@gmail.com
+              # The mailbox is not created yet. Keep policy pages unpublished until confirmed.
+              - key: PUBLIC_SUPPORT_READY
+                value: "false"
 
-databases:
-  - name: gym-growth-os-db-staging
-    databaseName: gym_growth_os_staging
-    user: gym_os
-    region: singapore
-    plan: free
+        databases:
+          - name: gym-growth-os-db-staging
+            databaseName: gym_growth_os_staging
+            user: gym_os
+            region: singapore
+            plan: free

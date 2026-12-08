@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Post, Req, Res } from "@nestjs/common";
+import { BillingAccess } from "../subscriptions/subscription.decorator";
+import { Body, Controller, Get, Post, Query, Req, Res } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { Public } from "../common/public.decorator";
 import { AcceptInvitationDto, LoginDto } from "./auth.dto";
@@ -10,6 +11,7 @@ import type { AuthPrincipal } from "./auth.types";
 const accessCookie = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge: 15 * 60 * 1000 };
 const refreshCookie = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/v1/auth", maxAge: 7 * 24 * 60 * 60 * 1000 };
 
+@BillingAccess()
 @Controller("auth")
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
@@ -20,6 +22,12 @@ export class AuthController {
     const result = await this.auth.login(dto, this.metadata(req));
     this.setCookies(res, result.accessToken, result.refreshToken);
     return { user: result.user };
+  }
+
+  @Public()
+  @Get("branding")
+  branding(@Query("workspace") workspace: string | undefined) {
+    return this.auth.publicBranding(workspace ?? "");
   }
 
   @Public()

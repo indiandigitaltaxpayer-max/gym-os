@@ -1,7 +1,7 @@
 # Gym Growth OS - Product Owner Manual
 
-Last updated: 2026-09-29
-Applies to: Current local MVP through Step 12A
+Last updated: 2026-10-29
+Applies to: Current local MVP through Step 13C implementation; owner walkthrough pending
 
 ## 1. Purpose of This Manual
 
@@ -76,6 +76,21 @@ deployments. Each deployed release is tagged and then merged into `main`, which
 represents the latest production state. Automatic production deployment remains
 disabled during the initial launch period.
 
+The password policy requires at least 15 characters and permits up to 128,
+including passphrases and spaces. It does not require arbitrary combinations of
+uppercase letters, numbers, and symbols. Common or compromised passwords are
+rejected, password-manager paste/autofill is allowed, and routine periodic
+password changes are not required.
+
+Sign-in protection permits five failed attempts for a workspace/email pair in a
+15-minute period before a 15-minute lockout. A separate IP-based limit protects
+against broad automated attempts. Sign-in errors remain generic, and lockouts
+are recorded for later review.
+
+TOTP authenticator-app MFA and recovery codes are planned for a later version.
+They are not part of the current production-readiness increment; password,
+session, and failed-login protections apply until that capability is delivered.
+
 ### Gym Owner
 
 A Gym Owner is a user inside one gym customer account. In the application this
@@ -113,7 +128,8 @@ tenant and one Gym Owner account for Pulse Fitness. There is one additional user
 account, but it is not another gym owner or another gym tenant.
 
 The database and authorization model are designed for multiple tenants. However,
-only the Pulse Fitness demo tenant is currently provisioned.
+Pulse Fitness and the isolated `gymgrowthos-pilot-demo` tenant are currently
+provisioned locally.
 
 ## 4. Current Multi-Tenant Readiness
 
@@ -126,6 +142,10 @@ only the Pulse Fitness demo tenant is currently provisioned.
 - Non-owner staff are additionally restricted by assigned branches.
 - The login screen asks for a workspace slug so the same email address can exist
   in different gym tenants.
+- The login screen resolves and displays the selected gym's display name and
+  accent color after the workspace slug is entered.
+- Gym Owners can update their workspace display name and select an accent color
+  under **Gym branding**. Changes are tenant-scoped and audited.
 - Roles and permissions determine which modules and actions are available.
 
 ### Still outstanding
@@ -142,9 +162,11 @@ invitation in one transaction with a platform audit record.
 ## 5. Signing In
 
 1. Open the application URL.
-2. Enter the gym's workspace slug. The current demo value is `pulse-fitness`.
-3. Enter the user's email and password.
-4. Select **Sign in**.
+2. Enter the gym's workspace slug. Use `pulse-fitness` for Pulse Fitness or
+   `gymgrowthos-pilot-demo` for the isolated pilot demo tenant.
+3. Confirm the displayed gym name matches the intended workspace.
+4. Enter the user's email and password.
+5. Select **Sign in**.
 
 Local development credentials are stored in `.env`. Passwords must not be
 written in this manual, screenshots, support tickets, or customer documents.
@@ -165,10 +187,15 @@ The recommended setup order for a newly provisioned gym is:
 7. Review invoices and record opening payments if required.
 8. Configure attendance and issue member QR credentials.
 9. Configure notification templates and reminder timings.
-10. Review reports and reconcile starting totals.
+10. Set the display name and accent color under **Gym branding**.
+11. Review reports and reconcile starting totals.
+
+Gym branding controls the customer-facing display identity; Gym Growth OS
+remains the platform identity. Logo upload and custom domains are not available
+yet. Keep the tenant's legal and billing identity details separately verified.
 
 The Platform Admin workflow now supports step 1 and first-Owner provisioning;
-the gym Owner completes steps 2 through 10 inside the new workspace.
+the gym Owner completes the remaining setup inside the new workspace.
 
 ## 7. Application Modules
 
@@ -238,8 +265,9 @@ Use Billing to review invoices and record payments received outside the system.
 - Authorized users can void invoices or reverse incorrectly recorded payments.
 
 The MVP records manual payment methods such as cash, card, UPI, and bank
-transfer. Razorpay checkout, gateway webhooks, gateway refunds, and statutory
-GST invoices are not yet implemented.
+transfer. Razorpay test-mode payment links are implemented and accepted for
+local use. Production activation, webhook delivery and reconciliation, gateway
+refunds, and statutory GST invoices remain pending.
 
 ### Attendance
 
@@ -344,6 +372,47 @@ Each new gym should follow this process:
    non-destructive but blocks operational access.
 10. Review **Audit history** after every onboarding or lifecycle change.
 
+### Importing a gym's existing data (Step 13B)
+
+The Owner account can open **Imports** in the gym workspace. Download the
+template and upload one CSV at a time in this order:
+
+| Order | Import | Required columns | Optional columns |
+| --- | --- | --- | --- |
+| 1 | Membership plans | `plan_name`, `duration_days`, `price` | `tax_rate_percent`, `description` |
+| 2 | Members | `member_number`, `first_name`, `last_name`, `phone`, `branch_code` | `email`, `joined_at`, `date_of_birth`, `gender`, `height_cm`, `weight_kg`, `emergency_name`, `emergency_phone`, `address`, `source` |
+| 3 | Current or future memberships | `member_number`, `plan_name`, `starts_at`, `ends_at` | None |
+| 4 | Opening dues | `member_number`, `amount`, `due_at`, `description` | None |
+
+Import rules:
+
+1. Keep the template's exact column names and save the file as CSV. Dates use
+   `YYYY-MM-DD`; gender is `M`, `F`, or blank; amounts use the gym's configured
+   currency and up to two decimal places.
+2. For members, use a unique, stable `member_number` from the gym's existing
+   records and an active branch code shown on screen. Membership rows must use
+   an active plan name shown on screen. Import plans before referring to them.
+3. Each file can be at most 5 MB and 2,000 data rows. Preview shows sample rows,
+   counts valid rows, and lists issues by CSV row and field. A file with any
+   error cannot be imported; correct it and preview again.
+4. Preview is a dry run. Review it, then explicitly confirm the import. The
+   server validates the rows again and either commits the whole file or none.
+5. Imported member profiles start as expired until a current or future
+   membership is assigned. This version imports current or future memberships
+   only; it does not recreate expired membership history.
+6. Opening dues create open, unpaid invoices for the member's home branch. Do
+   not include amounts already collected, and do not expect historical receipts
+   or payment records to be recreated.
+7. Successful batches appear under **Recent imports** and in tenant audit
+   history. Imports are append-only; there is no rollback or delete action in
+   the import screen. Check the source file and starting balances before
+   confirming.
+8. Reconcile member counts and opening invoice totals with the gym's source
+   records before operational use. Step 13B is accepted for local development;
+   successful import, duplicate re-import, and reconciliation checks are
+   deferred to a later manual test. Use synthetic data until deployment
+   readiness work is complete.
+
 Platform Admin credentials must not be given to gym Owners. The portal exposes
 tenant setup metadata and aggregate counts, not member, payment, attendance,
 lead, notification, or report records.
@@ -374,7 +443,8 @@ The current safe use is product demonstration and controlled pilot evaluation.
    - Issue a QR credential and check in.
    - Review notifications and reports.
 4. Demonstrate staff roles and branch restrictions.
-5. Clearly identify simulated WhatsApp delivery and manual payments.
+5. Clearly identify simulated WhatsApp delivery and distinguish local
+   Razorpay test-mode checkout from live payment processing.
 6. Record the prospective customer's required integrations, reports, branches,
    import volume, and pricing expectations.
 
@@ -382,12 +452,14 @@ The current safe use is product demonstration and controlled pilot evaluation.
 
 - Self-service creation of a new gym.
 - Production hosting, uptime, backups, or disaster recovery.
-- Real Razorpay processing.
+- Live Razorpay processing; test-mode checkout is implemented for local use,
+  while production activation and webhook delivery remain pending.
 - Real WhatsApp sending.
 - Biometric or RFID device support.
 - A member mobile application.
 - Automated customer subscription billing.
 - Cross-tenant Platform Admin reports.
+- Production use of CSV import until owner acceptance and staging readiness.
 
 Do not enter a prospective customer's real member or payment data into the
 Pulse demo workspace. Their data must wait for a separately provisioned and
@@ -395,12 +467,22 @@ secured tenant.
 
 ## 11. Recommended Next Product Increment
 
-Step 12A Platform Admin and Tenant Provisioning is accepted. The next increment
-is **Step 12B: Production
-Readiness**, covering deployment, HTTPS, managed secrets, backups and restore
-tests, CI/CD, monitoring, rate limiting, security review, runbooks, and an
-initial validated CSV import workflow. Do not onboard a real paying gym until
-those controls are implemented and accepted.
+Step 12A Platform Admin and Tenant Provisioning and Step 13A Razorpay test-mode
+payments are accepted. Step 13B CSV import is accepted for local development;
+successful-import manual tests are deferred. Step 13C Pilot Demo Readiness is
+approved and its local implementation package is prepared. Its database
+refresh, demo rehearsal, and owner acceptance are pending for a later manual
+review. See `docs/pilot-demo/DEMO_RUNBOOK.md`,
+`docs/pilot-demo/CAPABILITY_CARD.md`, and
+`docs/pilot-demo/PILOT_FEEDBACK.md`. No Render services have been created;
+defer free database activation until ready to start its 30-day period. Do not
+onboard a real paying gym until production controls are implemented and
+accepted. Step 14A expense tracking and operational P&L is implemented locally
+under the approved cash-basis estimate and permissions. Its migration and
+engineering checks passed; Owner/Accountant walkthrough and product-owner
+acceptance remain pending. Until accepted, treat the Finance page as a local
+review feature, not a bookkeeping source of record. See `PROJECT_STATUS.md` for
+the acceptance checklist and calculation limits.
 
 ## 12. Local Development Operation
 
@@ -462,11 +544,48 @@ service. The following remain outstanding:
 - Monitoring, alerting, and error tracking.
 - Rate limiting and production Redis strategy.
 - Secrets management and credential rotation.
-- Product-owner acceptance of Platform Admin provisioning.
+- Product-owner acceptance of the Step 13B import workflow and staging
+  readiness.
 - Customer subscription billing.
-- Data import tooling and validation.
+- Production Razorpay webhook delivery and reconciliation.
 - Privacy, retention, support, and operational policies.
 - Production security review and penetration testing.
 
 The product should not hold real customer data or be sold as production-ready
 until these controls have been planned, implemented, and accepted.
+
+## Platform subscription controls — 2026-11-22
+
+New gyms receive a one-calendar-month trial from provisioning, without a payment method. Owners select monthly ₹2,000, quarterly ₹5,500, half-yearly ₹10,500, or yearly ₹20,000 (GST exclusive) using the platform subscription banner. Checkout displays subtotal, GST and total. Configure the reviewed PLATFORM_GST_RATE_BPS in the API environment before checkout; blank configuration blocks checkout.
+
+After expiry, sign-in shows the payment screen; normal workspace APIs are restricted for all staff. The Owner can open Razorpay Checkout and refresh access after verified payment. Payments are explicit purchases/renewals; recurring mandates and saved payment methods remain pending. Paid renewals preserve remaining paid/trial time. Separate generic Admin charges do not renew subscriptions.
+
+Platform Admin opens a gym's subscription section and specifies the number of access days (1–365) and an approval reason. Expiry is calculated from approval time, replaces the prior extension, is audited, and does not mark the subscription paid. A suspended/archived tenant must first be reactivated; paying alone never reverses manual suspension.
+
+These controls are implemented locally; product-owner walkthrough and provider payment verification remain pending. Staging is not yet activated.
+
+## Platform plan and GST administration — 2026-11-22
+
+Sign in at /platform and select Plans & GST in the sidebar. Edit each plan's display name, price excluding GST, and availability. The approved four calendar intervals are fixed. Enter the applicable GST percentage and review the GST/total previews, then choose Save plans & GST. Zero is valid when explicitly entered; leaving the rate unconfigured blocks new subscription checkout. At least one plan must stay active.
+
+Saved settings are persisted in the database and audited with before/after values. The earlier PLATFORM_GST_RATE_BPS environment setting is no longer used. Prices are stored as paise and GST as basis points; the screen accepts rupees and percentages. These are platform subscription settings; gym membership plans and gym invoice taxes are configured separately in the gym workspace.
+
+Changes affect new purchases. Existing payment links preserve the original price and GST, and existing paid periods retain their expiry. If settings changed since a screen was loaded, reload before saving or paying. Use Audit history to review PlatformBillingSettings entries. Browser acceptance remains pending.
+
+## Gym-owned membership payment accounts — 2026-11-30
+
+Owners now have Payment settings in the gym sidebar. The account connection uses Razorpay OAuth and appears as Platform setup pending until Technology Partner application credentials, callback, encryption key and gym webhook secret are configured. Owners authorize on Razorpay rather than entering their merchant secret key. Platform Admin sees account readiness in tenant details; only the Owner manages the connection.
+
+New membership checkout uses the gym's connected account. Your SaaS subscription checkout still uses the platform account. Creating membership links requires a working gym connection, and there is no fallback to platform collection. Reconnection/disconnection invalidates old unpaid links; create replacement links as needed. Captured records remain intact. Do not request repeat payment for an old/unavailable link until any pending charge has been checked against its original account.
+
+Registration and provider testing remain deferred. The complete configuration and acceptance steps are in docs/payments/GYM_RAZORPAY_SETUP.md. Manual UPI recording remains available; automatically generating direct UPI intent/QR is only a proposal at this point and would require staff verification of bank credits.
+
+## Direct UPI collection — 2026-11-30
+
+Owner: Payment settings > Direct UPI. Enter the gym receiving UPI ID/payee name, enable requests and confirm the receiving account. Changes invalidate earlier application payment pages.
+
+Staff: Members > member profile > Membership payments (or Billing > invoice) > Request UPI payment. Use Share on WhatsApp to prepare a message, then send it from the gym's account. The member opens the payment page, pays through a compatible UPI app or QR, and replies in that same chat with a screenshot and transaction reference.
+
+Check the actual bank credit, then select Record UPI payment on the member invoice. Enter actual amount, UTR/reference and date, and confirm bank verification. The application issues a receipt and updates the invoice; partial payment leaves a balance. Screenshots remain in WhatsApp and never automatically confirm payment. Manual UPI records in the existing Billing form also require a reference and bank-credit acknowledgement.
+
+Use a fresh link after a balance/settings change or expiry. Old downloaded QRs can still receive funds, so reconcile a late transfer before requesting repeat payment. See docs/payments/DIRECT_UPI.md for the complete walkthrough and production compatibility checks. Live mobile/WhatsApp acceptance remains pending.

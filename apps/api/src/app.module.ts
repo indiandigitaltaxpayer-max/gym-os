@@ -1,3 +1,4 @@
+import { SubscriptionsModule } from "./subscriptions/subscriptions.module";
 import { Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { PrismaService } from "./common/prisma.service";
@@ -17,9 +18,12 @@ import { NotificationsModule } from "./notifications/notifications.module";
 import { ReportsModule } from "./reports/reports.module";
 import { PlatformModule } from "./platform/platform.module";
 import { PlatformAuthGuard } from "./platform/platform-auth.guard";
+import { PaymentsModule } from "./payments/payments.module";
+import { ImportsModule } from "./imports/imports.module";
+import { ExpensesModule } from "./expenses/expenses.module";
 
 @Module({
-  imports: [AuthModule, PlatformModule, StaffModule, SetupModule, MembersModule, BillingModule, MembershipsModule, AttendanceModule, LeadsModule, NotificationsModule, ReportsModule, OperationsModule],
+  imports: [SubscriptionsModule, AuthModule, PlatformModule, StaffModule, SetupModule, MembersModule, BillingModule, PaymentsModule, ImportsModule, ExpensesModule, MembershipsModule, AttendanceModule, LeadsModule, NotificationsModule, ReportsModule, OperationsModule],
   controllers: [AppController],
   providers: [
     PrismaService,

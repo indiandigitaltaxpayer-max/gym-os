@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction, InvoiceStatus, PaymentStatus, Prisma, RoleName } from "@gym/database";
 import type { AuthPrincipal } from "../auth/auth.types";
 import { PrismaService } from "../common/prisma.service";
@@ -38,7 +38,7 @@ export class BillingService {
     const invoice = await this.prisma.invoice.findFirst({
       where: { id: invoiceId, tenantId: principal.tenantId, ...this.branchScope(principal) },
       include: {
-        tenant: { select: { name: true, currency: true } },
+        tenant: { select: { name: true, brandName: true, currency: true } },
         branch: { select: { id: true, name: true, address: true } },
         member: { select: { id: true, memberNumber: true, firstName: true, lastName: true, email: true, phone: true } },
         membership: { include: { plan: { select: { id: true, name: true } } } },
@@ -84,12 +84,19 @@ export class BillingService {
   }
 
   async capturePayment(principal: AuthPrincipal, dto: CapturePaymentDto, ipAddress?: string) {
+    if (dto.method === "UPI" && (!dto.bankCreditVerified || !dto.providerRef?.trim())) throw new BadRequestException("UPI payments require a transaction reference and confirmation of the bank credit");
     const existing = await this.prisma.payment.findUnique({
       where: { tenantId_idempotencyKey: { tenantId: principal.tenantId, idempotencyKey: dto.idempotencyKey } },
     });
-    if (existing) return existing;
+    if (existing) {
+      if (existing.invoiceId !== dto.invoiceId || existing.amountMinor !== dto.amountMinor || existing.method !== dto.method) throw new ConflictException("Payment retry does not match the original confirmation");
+      const allowed = await this.prisma.invoice.findFirst({ where: { id: existing.invoiceId, tenantId: principal.tenantId, ...this.branchScope(principal) } });
+      if (!allowed) throw new NotFoundException("Invoice not found");
+      return existing;
+    }
 
-    return this.prisma.$transaction(async (tx) => {
+    const upiReference = dto.method === "UPI" && dto.providerRef?.trim() ? dto.providerRef.trim().toUpperCase().replace(/\s+/g, "") : null;
+    try { return await this.prisma.$transaction(async (tx) => {
       const invoice = await tx.invoice.findFirst({
         where: { id: dto.invoiceId, tenantId: principal.tenantId, ...this.branchScope(principal) },
       });
@@ -99,6 +106,10 @@ export class BillingService {
       if (balance <= 0) throw new BadRequestException("Invoice is already paid");
       if (dto.amountMinor > balance) throw new BadRequestException("Payment exceeds invoice balance");
 
+      if (upiReference) {
+        const duplicate = await tx.payment.findFirst({ where: { tenantId: principal.tenantId, method: "UPI", status: "CAPTURED", OR: [{ upiReference }, { providerRef: { equals: dto.providerRef!.trim(), mode: "insensitive" } }] } });
+        if (duplicate) throw new ConflictException("This UPI transaction reference has already been recorded for this gym");
+      }
       const sequence = await tx.tenant.update({
         where: { id: principal.tenantId },
         data: { receiptSequence: { increment: 1 } },
@@ -112,6 +123,7 @@ export class BillingService {
           receiptNumber: this.number(sequence.slug, "RCT", sequence.receiptSequence),
           amountMinor: dto.amountMinor,
           method: dto.method,
+          upiReference,
           idempotencyKey: dto.idempotencyKey,
           providerRef: dto.providerRef?.trim() || null,
           note: dto.note?.trim() || null,
@@ -123,9 +135,14 @@ export class BillingService {
         where: { id: invoice.id },
         data: { paidMinor, status: paidMinor === invoice.totalMinor ? InvoiceStatus.PAID : InvoiceStatus.PARTIALLY_PAID },
       });
-      await this.audit(tx, principal, AuditAction.PAYMENT, "Payment", payment.id, ipAddress, { invoiceId: invoice.id, amountMinor: dto.amountMinor, receiptNumber: payment.receiptNumber });
+      await this.audit(tx, principal, AuditAction.PAYMENT, "Payment", payment.id, ipAddress, { invoiceId: invoice.id, amountMinor: dto.amountMinor, receiptNumber: payment.receiptNumber, ...(dto.method === "UPI" ? { bankCreditVerified: true, upiReference } : {}) });
       return payment;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new ConflictException("Payment reference already recorded. Refresh the invoice before retrying.");
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") throw new ConflictException("Invoice changed during confirmation. Refresh and retry with the same payment reference.");
+      throw error;
+    }
   }
 
   async voidInvoice(principal: AuthPrincipal, invoiceId: string, dto: BillingReasonDto, ipAddress?: string) {
@@ -156,7 +173,7 @@ export class BillingService {
       const paidMinor = Math.max(0, payment.invoice.paidMinor - payment.amountMinor);
       await tx.payment.update({
         where: { id: payment.id },
-        data: { status: PaymentStatus.REVERSED, reversedAt: new Date(), reversalReason: dto.reason.trim(), reversedByUserId: principal.userId },
+        data: { status: PaymentStatus.REVERSED, upiReference: null, reversedAt: new Date(), reversalReason: dto.reason.trim(), reversedByUserId: principal.userId },
       });
       await tx.invoice.update({
         where: { id: payment.invoiceId },

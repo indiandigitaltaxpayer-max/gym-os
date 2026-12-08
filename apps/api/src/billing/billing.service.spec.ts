@@ -27,7 +27,7 @@ describe("BillingService", () => {
     const tx = {
       invoice: { findFirst: jest.fn().mockResolvedValue(invoice), update: jest.fn() },
       tenant: { update: jest.fn().mockResolvedValue({ slug: "pulse-fitness", receiptSequence: 2 }) },
-      payment: { create: jest.fn().mockImplementation(({ data }) => ({ id: "pay1", status: PaymentStatus.CAPTURED, ...data })) },
+      payment: { findFirst: jest.fn().mockResolvedValue(null), create: jest.fn().mockImplementation(({ data }) => ({ id: "pay1", status: PaymentStatus.CAPTURED, ...data })) },
       auditEvent: { create: jest.fn() },
     };
     const prisma = {
@@ -35,7 +35,7 @@ describe("BillingService", () => {
       $transaction: jest.fn().mockImplementation((callback) => callback(tx)),
     };
     const service = new BillingService(prisma as never);
-    const result = await service.capturePayment(owner, { invoiceId: "i1", amountMinor: 4000, method: "UPI", idempotencyKey: "key-1" });
+    const result = await service.capturePayment(owner, { invoiceId: "i1", amountMinor: 4000, method: "UPI", bankCreditVerified: true, providerRef: "123456789012", idempotencyKey: "key-1" });
     expect(result.receiptNumber).toBe("PUL-RCT-000002");
     expect(tx.invoice.update).toHaveBeenCalledWith({ where: { id: "i1" }, data: { paidMinor: 4000, status: InvoiceStatus.PARTIALLY_PAID } });
     expect((tx as Record<string, unknown>).membership).toBeUndefined();
