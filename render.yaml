@@ -24,7 +24,7 @@ projects:
                   name: gym-growth-os-db-staging
                   property: connectionString
               - key: WEB_ORIGIN
-                value: https://gym-growth-os-web-staging.onrender.com
+                value: https://gym-growth-os-web-staging-eoyh.onrender.com
               - key: JWT_SECRET
                 generateValue: true
               - key: PLATFORM_JWT_SECRET
@@ -70,7 +70,7 @@ projects:
               - key: NEXT_PUBLIC_API_URL
                 value: /v1
               - key: API_PROXY_ORIGIN
-                value: https://gym-growth-os-api-staging.onrender.com
+                value: https://gym-growth-os-api-staging-eoyh.onrender.com
               - key: PUBLIC_OPERATOR_NAME
                 value: Indian Digital Taxpayer
               - key: PUBLIC_SUPPORT_EMAIL

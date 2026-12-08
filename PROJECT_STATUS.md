@@ -1595,3 +1595,6 @@ Render access confirmed for IndianDigitalTaxPayer's workspace. Committed and pus
 
 2026-12-08: Product owner created the Google Workspace address ggoadmin@gymgrowthos.com and selected it as the public support contact, replacing the proposed Gmail address. Policy pages remain gated until mailbox delivery is confirmed and staging is updated.
 
+
+2026-12-08 staging activation: Blueprint approved; free Singapore database available and web initial deploy live. Initial API start failed because the four manually supplied login settings were absent; the owner subsequently added their keys in Render. Saved actual suffixed service URLs in Render and initiated fresh API and web deployments. Hosted verification remains in progress. The free staging database expires 2027-01-07; synthetic data only.
+
