@@ -1604,3 +1604,9 @@ Render access confirmed for IndianDigitalTaxPayer's workspace. Committed and pus
 
 2026-12-08 public support: Product owner confirmed ggoadmin@gymgrowthos.com inbox receives mail. Enabled PUBLIC_SUPPORT_READY in the staging web environment and Blueprint; deployment dep-dcbtdg59fdbs73ct3vf0 is in progress. Public privacy and data-deletion verification pending.
 
+
+2026-12-08 public policy verification: Web deployment dep-dcbtdg59fdbs73ct3vf0 is Live. Public /privacy and /data-deletion both returned HTTP 200 over HTTPS, with Indian Digital Taxpayer and ggoadmin@gymgrowthos.com present. Pages are published on the staging onrender.com hostname; custom domain and Meta configuration remain separate steps.
+
+
+2026-12-08 branding acceptance: Product owner accepted the charcoal GOS logo with a red outline, barbell and rising S terminal. Added it to the sign-in header, removed the extra dumbbell placeholder and prepared an exact 1024 x 1024 off-white PNG for Meta and browser icons. Web TypeScript check passed. Publishing the approved branding to staging; hosted verification pending.
+

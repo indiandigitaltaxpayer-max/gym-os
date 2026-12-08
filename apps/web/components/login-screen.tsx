@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, Dumbbell, KeyRound, ShieldCheck } from "lucide-react";
+import { ArrowRight, KeyRound, ShieldCheck } from "lucide-react";
 import { apiFetch, responseMessage } from "../lib/api";
 
 type Props = { invitationToken?: string; onAuthenticated: () => Promise<void> };
@@ -45,9 +45,9 @@ export function LoginScreen({ invitationToken, onAuthenticated }: Props) {
 
   return <main className="auth-page" style={{ "--gym-brand-color": workspaceBrand?.brandColor ?? "#D41514" } as React.CSSProperties}>
     <section className="auth-panel">
-      <div className="auth-brand"><span className="brand-mark">G</span><span>Gym Growth OS</span></div>
+      <div className="auth-brand"><img className="auth-gos-logo" src="/branding/gos-logo-outlined.png" alt="GOS" /><span>Gym Growth OS</span></div>
       <div className="auth-copy">
-        <span className="auth-icon">{invitationToken ? <ShieldCheck size={24} /> : <Dumbbell size={24} />}</span>
+        {invitationToken && <span className="auth-icon"><ShieldCheck size={24} /></span>}
         <span className="eyebrow">{workspaceBrand?.brandName ?? "GYM GROWTH OS"}</span>
         <h1>{invitationToken && !accepted ? "Join your gym workspace" : "Welcome back"}</h1>
         <p>{invitationToken && !accepted ? "Create a secure password to activate your staff account." : "Sign in to manage members, payments, and today’s floor."}</p>

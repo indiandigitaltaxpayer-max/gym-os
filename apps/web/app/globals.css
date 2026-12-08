@@ -701,6 +701,7 @@ fieldset legend { padding: 0 5px; color: #4d5851; font-size: 12px; font-weight: 
 .auth-page { color: #1b1918; background: #f5f2ef; }
 .auth-page .auth-panel { position: relative; background: #f5f2ef; }
 .auth-page .auth-brand { color: #171515; font-size: 17px; }
+.auth-gos-logo { display: block; width: 104px; height: 44px; object-fit: cover; flex: none; }
 .auth-page .auth-copy h1 { font-size: clamp(34px, 3vw, 48px); letter-spacing: -.045em; }
 .auth-page .auth-icon { color: #d41514; background: #f8dfdc; }
 .auth-page .auth-form { gap: 14px; }
