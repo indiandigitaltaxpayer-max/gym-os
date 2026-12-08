@@ -75,9 +75,9 @@ projects:
                 value: Indian Digital Taxpayer
               - key: PUBLIC_SUPPORT_EMAIL
                 value: ggoadmin@gymgrowthos.com
-              # Keep policy pages unpublished until mailbox delivery is confirmed.
+              # Public support mailbox delivery confirmed by the operator.
               - key: PUBLIC_SUPPORT_READY
-                value: "false"
+                value: "true"
 
         databases:
           - name: gym-growth-os-db-staging

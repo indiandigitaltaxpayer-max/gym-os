@@ -1598,3 +1598,9 @@ Render access confirmed for IndianDigitalTaxPayer's workspace. Committed and pus
 
 2026-12-08 staging activation: Blueprint approved; free Singapore database available and web initial deploy live. Initial API start failed because the four manually supplied login settings were absent; the owner subsequently added their keys in Render. Saved actual suffixed service URLs in Render and initiated fresh API and web deployments. Hosted verification remains in progress. The free staging database expires 2027-01-07; synthetic data only.
 
+
+2026-12-08 staging verification: API and web deployments reached Live. Website and same-origin /v1/health returned HTTP 200 after free-service wake-up. Product owner confirmed successful hosted sign-in. Staging deployment and login walkthrough passed; broader feature acceptance, public policy activation, custom-domain setup and Meta onboarding remain pending.
+
+
+2026-12-08 public support: Product owner confirmed ggoadmin@gymgrowthos.com inbox receives mail. Enabled PUBLIC_SUPPORT_READY in the staging web environment and Blueprint; deployment dep-dcbtdg59fdbs73ct3vf0 is in progress. Public privacy and data-deletion verification pending.
+
