@@ -23,6 +23,12 @@
 .gym-shell .workspace, .gym-shell .recent, .gym-shell .summary article:not(:first-child), .gym-shell .report-section,
 .gym-shell input, .gym-shell select, .gym-shell textarea, .gym-shell .secondary, .gym-shell .modal,
 .gym-shell .branding-preview, .gym-shell .branding-notice { background: var(--theme-surface); color: var(--theme-ink); border-color: var(--theme-line); }
+.gym-shell .icon-button { background: var(--theme-surface); color: var(--theme-ink); border-color: var(--theme-line); }
+.gym-shell .icon-button:not(:disabled):hover { background: var(--theme-soft); border-color: var(--gym-brand-color, #d41514); }
+.gym-shell .icon-button.danger:not(:disabled) { color: var(--coral); }
+.gym-shell[data-gym-theme="black-amber"] .icon-button.danger:not(:disabled) { color: #ff9a9a; }
+.gym-shell .icon-button:focus-visible { outline: 2px solid var(--gym-brand-color, #d41514); outline-offset: 3px; }
+.gym-shell .icon-button:disabled { background: var(--theme-soft); color: var(--theme-muted); border-color: var(--theme-line); opacity: .55; cursor: not-allowed; }
 .gym-shell th, .gym-shell .search, .gym-shell .avatar { background: var(--theme-soft); color: var(--theme-ink); }
 .gym-shell .eyebrow, .gym-shell .overview-hero .eyebrow { color: var(--gym-brand-color, #b91111); }
 .gym-shell .summary article:first-child .metric-icon { background: var(--gym-brand-color, #d41514); color: var(--theme-accent-ink); }
