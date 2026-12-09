@@ -1,6 +1,6 @@
 # Gym branding and expense categories
 
-Implemented locally on 8 December 2026. Hosted deployment and owner visual acceptance are pending.
+Implemented locally on 8 December 2026 and deployed to Render staging on 9 December 2026 at application commit c5b169e. Owner accepted the local layout; hosted branding controls were checked in the existing Owner session.
 
 Owners open Gym branding to set the gym display name, choose Classic Red,
 Black & Amber or Ocean Blue, and upload or remove a gym logo. Theme cards

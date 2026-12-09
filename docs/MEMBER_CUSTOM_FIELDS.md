@@ -52,4 +52,4 @@ node --env-file=.env apps/api/scripts/member-fields-smoke.cjs
 
 It verifies all six types, transaction rollback, required-field compatibility, staff entry, Owner-only configuration, gym/branch isolation, database foreign keys, rename/history, archival, optional clearing, ordering and concurrent field-limit enforcement. Run after generating/building the database package, deploying local migrations and starting the API at 127.0.0.1:4000. It refuses non-local database hosts.
 
-These changes are local and have not been deployed to Render.
+Deployed to Render staging on 9 December 2026 at application commit c5b169e. Both API and web deployments reached Live. The hosted migration records confirm both new migrations applied. The existing Owner session loaded Member form settings successfully. Homepage, same-origin API health, privacy and data-deletion pages returned HTTP 200. Hosted checks did not create custom fields or change gym branding.
