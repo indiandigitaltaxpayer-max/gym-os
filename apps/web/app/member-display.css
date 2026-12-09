@@ -1,0 +1,31 @@
+/* Status meaning stays consistent when the gym changes its brand accent. */
+.gym-shell {
+  --status-success-ink: #166534; --status-success-bg: #dcfce7;
+  --status-info-ink: #1e40af; --status-info-bg: #dbeafe;
+  --status-trial-ink: #6b21a8; --status-trial-bg: #f3e8ff;
+  --status-warning-ink: #92400e; --status-warning-bg: #fef3c7;
+  --status-danger-ink: #991b1b; --status-danger-bg: #fee2e2;
+  --status-neutral-ink: #475569; --status-neutral-bg: #e2e8f0;
+}
+.gym-shell[data-gym-theme="black-amber"] {
+  --status-success-ink: #bbf7d0; --status-success-bg: #153625;
+  --status-info-ink: #bfdbfe; --status-info-bg: #172e4f;
+  --status-trial-ink: #e9d5ff; --status-trial-bg: #34204f;
+  --status-warning-ink: #fde68a; --status-warning-bg: #463512;
+  --status-danger-ink: #fecaca; --status-danger-bg: #4a2020;
+  --status-neutral-ink: #e2e8f0; --status-neutral-bg: #303742;
+}
+.gym-shell .status { color: var(--badge-ink, var(--status-neutral-ink)); background: var(--badge-bg, var(--status-neutral-bg)); border: 1px solid transparent; align-items: center; line-height: 1.3; white-space: nowrap; }
+.gym-shell .status:is(.active, .paid, .captured, .sent, .delivered, .connected) { --badge-ink: var(--status-success-ink); --badge-bg: var(--status-success-bg); }
+.gym-shell .status:is(.lead, .open) { --badge-ink: var(--status-info-ink); --badge-bg: var(--status-info-bg); }
+.gym-shell .status.trial { --badge-ink: var(--status-trial-ink); --badge-bg: var(--status-trial-bg); }
+.gym-shell .status:is(.frozen, .pending, .invited, .suspended, .partially_paid, .overdue, .unpaid) { --badge-ink: var(--status-warning-ink); --badge-bg: var(--status-warning-bg); }
+.gym-shell .status:is(.expired, .failed, .rejected) { --badge-ink: var(--status-danger-ink); --badge-bg: var(--status-danger-bg); }
+.gym-shell .status:is(.cancelled, .disabled, .void, .reversed) { --badge-ink: var(--status-neutral-ink); --badge-bg: var(--status-neutral-bg); }
+
+.gym-shell td { border-color: var(--theme-line); }
+/* One outer border and shared 1px dividers prevent doubled or incomplete edges. */
+.gym-shell .member-profile-modal .profile-grid { gap: 1px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--line); }
+.gym-shell .member-profile-modal .profile-field { min-width: 0; border: 0; background: var(--theme-surface); overflow-wrap: anywhere; }
+.gym-shell .member-profile-modal .profile-grid > .profile-field:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.gym-shell .member-profile-modal .profile-field strong { white-space: pre-wrap; }

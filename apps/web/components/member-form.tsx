@@ -59,14 +59,14 @@ export function MemberForm({ member, branches, onClose, onSave }: {
         <fieldset disabled={busy} className="member-form-fields full">
           <label>First name<input required maxLength={100} name="firstName" autoFocus defaultValue={member?.firstName} /></label>
           <label>Last name<input required maxLength={100} name="lastName" defaultValue={member?.lastName} /></label>
-          <label>Phone<input required name="phone" type="tel" defaultValue={member?.phone} /></label>
+          <label>Phone<input required name="phone" type="tel" minLength={7} maxLength={20} placeholder="e.g. +91 98765 43210" defaultValue={member?.phone} /></label>
           <label>Email<input name="email" type="email" defaultValue={member?.email ?? ""} /></label>
           <label>Date of birth<input name="dateOfBirth" type="date" defaultValue={dateInput(member?.dateOfBirth)} /></label>
           <label>Gender<select name="gender" defaultValue={member?.gender ?? ""}><option value="">Not specified</option><option value="M">Male</option><option value="F">Female</option></select></label>
           <label>Height (cm)<input name="heightCm" type="number" min="80" max="250" step="1" defaultValue={member?.heightCm ?? ""} /></label>
           <label>Weight (kg)<input name="weightKg" type="number" min="20" max="400" step="0.1" defaultValue={member?.weightKg ?? ""} /></label>
           <label>Emergency contact<input name="emergencyName" defaultValue={member?.emergencyName ?? ""} /></label>
-          <label>Emergency phone<input name="emergencyPhone" type="tel" defaultValue={member?.emergencyPhone ?? ""} /></label>
+          <label>Emergency phone<input name="emergencyPhone" type="tel" minLength={7} maxLength={20} placeholder="e.g. +91 98765 43210" defaultValue={member?.emergencyPhone ?? ""} /></label>
           <label>Home branch<select required name="branchId" defaultValue={member?.homeBranchId ?? branches[0]?.id}>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
           <label>Status<select name="status" defaultValue={member?.status ?? "LEAD"}>{["LEAD", "TRIAL", "ACTIVE", "FROZEN", "EXPIRED", "CANCELLED"].map((value) => <option key={value} value={value}>{value.toLowerCase()}</option>)}</select></label>
           <label>Joined on<input name="joinedAt" type="date" defaultValue={dateInput(member?.joinedAt) || dateInput(new Date().toISOString())} /></label>

@@ -23,16 +23,19 @@ const emptyToNull = ({ value }: { value: unknown }) =>
 const optionalNumber = ({ value }: { value: unknown }) =>
   value === "" || value === null || value === undefined ? null : Number(value);
 
+const phoneMessage = "Enter a valid phone number (7–20 characters). You can include a country code, spaces, brackets or hyphens.";
+const emergencyPhoneMessage = "Enter a valid emergency contact number (7–20 characters). You can include a country code, spaces, brackets or hyphens.";
+
 export class CreateMemberDto {
   @IsOptional() @IsObject() customFields?: Record<string, unknown>;
   @IsString() @IsNotEmpty() branchId!: string;
   @IsString() @IsNotEmpty() @MaxLength(100) firstName!: string;
   @IsString() @IsNotEmpty() @MaxLength(100) lastName!: string;
-  @IsString() @Matches(/^[0-9+()\-\s]{7,20}$/) phone!: string;
+  @IsString({ message: phoneMessage }) @Matches(/^[0-9+()\-\s]{7,20}$/, { message: phoneMessage }) phone!: string;
   @Transform(emptyToNull) @IsOptional() @IsEmail() @MaxLength(200) email?: string | null;
   @Transform(emptyToNull) @IsOptional() @IsDateString() dateOfBirth?: string | null;
   @Transform(emptyToNull) @IsOptional() @IsString() @MaxLength(100) emergencyName?: string | null;
-  @Transform(emptyToNull) @IsOptional() @IsString() @Matches(/^[0-9+()\-\s]{7,20}$/) emergencyPhone?: string | null;
+  @Transform(emptyToNull) @IsOptional() @IsString({ message: emergencyPhoneMessage }) @Matches(/^[0-9+()\-\s]{7,20}$/, { message: emergencyPhoneMessage }) emergencyPhone?: string | null;
   @Transform(emptyToNull) @IsOptional() @IsEnum(Gender) gender?: Gender | null;
   @Transform(optionalNumber) @IsOptional() @IsInt() @Min(80) @Max(250) heightCm?: number | null;
   @Transform(optionalNumber) @IsOptional() @IsNumber({ maxDecimalPlaces: 1 }) @Min(20) @Max(400) weightKg?: number | null;
@@ -47,11 +50,11 @@ export class UpdateMemberDto {
   @IsOptional() @IsString() @IsNotEmpty() branchId?: string;
   @IsOptional() @IsString() @IsNotEmpty() @MaxLength(100) firstName?: string;
   @IsOptional() @IsString() @IsNotEmpty() @MaxLength(100) lastName?: string;
-  @IsOptional() @IsString() @Matches(/^[0-9+()\-\s]{7,20}$/) phone?: string;
+  @IsOptional() @IsString({ message: phoneMessage }) @Matches(/^[0-9+()\-\s]{7,20}$/, { message: phoneMessage }) phone?: string;
   @Transform(emptyToNull) @IsOptional() @IsEmail() @MaxLength(200) email?: string | null;
   @Transform(emptyToNull) @IsOptional() @IsDateString() dateOfBirth?: string | null;
   @Transform(emptyToNull) @IsOptional() @IsString() @MaxLength(100) emergencyName?: string | null;
-  @Transform(emptyToNull) @IsOptional() @IsString() @Matches(/^[0-9+()\-\s]{7,20}$/) emergencyPhone?: string | null;
+  @Transform(emptyToNull) @IsOptional() @IsString({ message: emergencyPhoneMessage }) @Matches(/^[0-9+()\-\s]{7,20}$/, { message: emergencyPhoneMessage }) emergencyPhone?: string | null;
   @Transform(emptyToNull) @IsOptional() @IsEnum(Gender) gender?: Gender | null;
   @Transform(optionalNumber) @IsOptional() @IsInt() @Min(80) @Max(250) heightCm?: number | null;
   @Transform(optionalNumber) @IsOptional() @IsNumber({ maxDecimalPlaces: 1 }) @Min(20) @Max(400) weightKg?: number | null;

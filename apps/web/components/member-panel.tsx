@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import {
   Archive,
   Ban,
@@ -219,7 +219,7 @@ function MemberProfile({ member, canRecordPayments, onPaymentRecorded, canWrite,
         {!!member.customFieldValues?.length && <section className="member-custom-profile"><h3>Additional information</h3><div className="profile-grid">{[...member.customFieldValues].sort((a, b) => a.field.position - b.field.position).map((item) => <ProfileField key={item.fieldId} label={item.field.label + (item.field.archivedAt ? " (archived)" : "")} value={typeof item.value === "boolean" ? item.value ? "Yes" : "No" : String(item.value)} />)}</div></section>}
         {member.archivedAt && <div className="archived-banner">Archived on {new Date(member.archivedAt).toLocaleDateString("en-IN")}</div>}
         <div className="profile-grid">
-          <ProfileField label="Status" value={member.status.toLowerCase()} />
+          <ProfileField label="Status" value={<span className={`status ${member.status.toLowerCase()}`}>{member.status.toLowerCase()}</span>} />
           <ProfileField label="Branch" value={member.homeBranch.name} />
           <ProfileField label="Phone" value={member.phone} />
           <ProfileField label="Email" value={member.email ?? "Not provided"} />
@@ -229,7 +229,7 @@ function MemberProfile({ member, canRecordPayments, onPaymentRecorded, canWrite,
           <ProfileField label="Height" value={member.heightCm ? `${member.heightCm} cm` : "Not provided"} />
           <ProfileField label="Weight" value={member.weightKg ? `${member.weightKg} kg` : "Not provided"} />
           <ProfileField label="Emergency contact" value={[member.emergencyName, member.emergencyPhone].filter(Boolean).join(" · ") || "Not provided"} />
-          <ProfileField label="Source" value={member.source ?? "Not provided"} />
+          <ProfileField label="Source" value={member.source ?? "Not provided"} wide />
           <ProfileField label="Address" value={member.address ?? "Not provided"} wide />
         </div>
         <div className="profile-section"><div className="profile-section-heading"><h3>Membership history</h3>{canSell && !member.archivedAt && !current && <button className="secondary compact" onClick={onAssign}><CalendarPlus size={15} /> Assign plan</button>}</div>{member.memberships.length ? member.memberships.map((membership) => <div className="timeline-row membership-row" key={membership.id}><div><strong>{membership.plan.name}</strong><small>{new Date(membership.startsAt).toLocaleDateString("en-IN")} to {new Date(membership.endsAt).toLocaleDateString("en-IN")}</small>{membership.cancellationReason && <small>Reason: {membership.cancellationReason}</small>}</div><div className="membership-actions"><span className={`status ${membership.status.toLowerCase()}`}>{membership.status.toLowerCase()}</span>{canSell && membership === member.memberships[0] && <button className="icon-button compact-icon" title="Renew membership" onClick={() => onRenew(membership)}><RotateCcw size={15} /></button>}{canManageMemberships && membership.status === "ACTIVE" && <button className="icon-button compact-icon" title="Freeze membership" onClick={() => onFreeze(membership)}><Snowflake size={15} /></button>}{canManageMemberships && membership.status === "FROZEN" && <button className="icon-button compact-icon" title="Resume membership" onClick={() => void onResume(membership)}><Play size={15} /></button>}{canManageMemberships && ["ACTIVE", "FROZEN", "PENDING"].includes(membership.status) && <button className="icon-button compact-icon danger" title="Cancel membership" onClick={() => onCancel(membership)}><Ban size={15} /></button>}</div></div>) : <p className="empty-profile">No memberships recorded.</p>}</div>
@@ -252,6 +252,6 @@ function ReasonForm({ action, onClose, onSave }: { action: "freeze" | "cancel"; 
   return <div className="modal-backdrop nested-modal" role="presentation" onMouseDown={onClose}><div className="modal small-modal" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()}><div className="modal-title"><div><span className="eyebrow">MEMBERSHIP</span><h2>{action === "freeze" ? "Freeze membership" : "Cancel membership"}</h2></div><button className="icon-button" onClick={onClose} aria-label="Close"><X size={20} /></button></div><form action={onSave}><label className="full">Reason<textarea name="reason" rows={3} placeholder="Optional internal reason" /></label><div className="form-actions full"><button type="button" className="secondary" onClick={onClose}>Back</button><button className={`primary${action === "cancel" ? " destructive" : ""}`} type="submit">{action === "freeze" ? <Snowflake size={16} /> : <Ban size={16} />} Confirm {action}</button></div></form></div></div>;
 }
 
-function ProfileField({ label, value, wide = false }: { label: string; value: string; wide?: boolean }) {
+function ProfileField({ label, value, wide = false }: { label: string; value: ReactNode; wide?: boolean }) {
   return <div className={wide ? "profile-field wide" : "profile-field"}><span>{label}</span><strong>{value}</strong></div>;
 }
