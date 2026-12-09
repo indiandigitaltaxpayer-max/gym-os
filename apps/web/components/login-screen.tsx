@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { GymLogo } from "./gym-logo";
+import { accentTextColor } from "../lib/gym-branding";
 import { ArrowRight, KeyRound, ShieldCheck } from "lucide-react";
 import { apiFetch, responseMessage } from "../lib/api";
 
@@ -8,7 +10,7 @@ type Props = { invitationToken?: string; onAuthenticated: () => Promise<void> };
 
 export function LoginScreen({ invitationToken, onAuthenticated }: Props) {
   const [workspace, setWorkspace] = useState("");
-  const [workspaceBrand, setWorkspaceBrand] = useState<{ brandName: string; brandColor: string } | null>(null);
+  const [workspaceBrand, setWorkspaceBrand] = useState<{ brandName: string; brandColor: string; brandTheme: string; brandLogoDataUrl: string | null } | null>(null);
   const [error, setError] = useState("");
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -23,13 +25,15 @@ export function LoginScreen({ invitationToken, onAuthenticated }: Props) {
 
   async function login(formData: FormData) {
     setBusy(true); setError("");
-    const response = await apiFetch("/auth/login", {
-      method: "POST",
-      body: JSON.stringify(Object.fromEntries(formData)),
-    }, false);
-    if (!response.ok) setError(await responseMessage(response, "Could not sign in"));
-    else await onAuthenticated();
-    setBusy(false);
+    try {
+      const response = await apiFetch("/auth/login", {
+        method: "POST",
+        body: JSON.stringify(Object.fromEntries(formData)),
+      }, false);
+      if (!response.ok) setError(await responseMessage(response, "Could not sign in"));
+      else await onAuthenticated();
+    } catch { setError("Could not reach the server. Please try again."); }
+    finally { setBusy(false); }
   }
 
   async function acceptInvitation(formData: FormData) {
@@ -43,7 +47,7 @@ export function LoginScreen({ invitationToken, onAuthenticated }: Props) {
     setBusy(false);
   }
 
-  return <main className="auth-page" style={{ "--gym-brand-color": workspaceBrand?.brandColor ?? "#D41514" } as React.CSSProperties}>
+  return <main className="auth-page" data-gym-theme={workspaceBrand?.brandTheme ?? "classic-red"} style={{ "--gym-brand-color": workspaceBrand?.brandColor ?? "#D41514", "--theme-accent-ink": accentTextColor(workspaceBrand?.brandColor ?? "#D41514") } as React.CSSProperties}>
     <section className="auth-panel">
       <div className="auth-brand"><img className="auth-gos-logo" src="/branding/gos-logo-outlined.png" alt="GOS" /><span>Gym Growth OS</span></div>
       <div className="auth-copy">
@@ -60,7 +64,7 @@ export function LoginScreen({ invitationToken, onAuthenticated }: Props) {
       </form> : <form className="auth-form" action={login}>
         {accepted && <div className="auth-success">Account activated. Sign in to continue.</div>}
         <label>Gym workspace<input name="workspace" required value={workspace} onChange={(event) => { setWorkspace(event.target.value); setWorkspaceBrand(null); }} onBlur={() => void loadWorkspaceBrand()} placeholder="Enter your gym workspace" autoComplete="organization" /></label>
-        {workspaceBrand && <div className="login-workspace-brand"><span className="brand-mark">{workspaceBrand.brandName.slice(0, 1).toUpperCase()}</span><strong>{workspaceBrand.brandName}</strong></div>}
+        {workspaceBrand && <div className="login-workspace-brand"><GymLogo name={workspaceBrand.brandName} logo={workspaceBrand.brandLogoDataUrl} /><strong>{workspaceBrand.brandName}</strong></div>}
         <label>Email<input name="email" type="email" required autoComplete="username" /></label>
         <label>Password<input name="password" type="password" required autoComplete="current-password" /></label>
         <button className="primary" disabled={busy}>{busy ? "Signing in..." : "Sign in"}<ArrowRight size={17} /></button>

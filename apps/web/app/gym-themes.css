@@ -1,0 +1,137 @@
+/* Tenant-scoped themes; platform administration keeps its own visual identity. */
+.gym-shell, .auth-page {
+  --theme-paper: #f5f2ef; --theme-surface: #fff; --theme-ink: #1a1919;
+  --theme-muted: #716e6b; --theme-line: #e5e0dc; --theme-sidebar: #080808;
+  --theme-soft: #faf8f6; --theme-active: #281313; --theme-accent-ink: #fff;
+}
+[data-gym-theme="ocean-blue"] {
+  --theme-paper: #eff5fa; --theme-surface: #fff; --theme-ink: #102a43;
+  --theme-muted: #526d82; --theme-line: #d1e0ed; --theme-sidebar: #102a43;
+  --theme-soft: #f3f8fc; --theme-active: #1c4465;
+}
+[data-gym-theme="black-amber"] {
+  --theme-paper: #171717; --theme-surface: #232323; --theme-ink: #f5f5f5;
+  --theme-muted: #bdbdbd; --theme-line: #454545; --theme-sidebar: #080808;
+  --theme-soft: #2b2b2b; --theme-active: #3a2d10; --theme-accent-ink: #171717;
+  color-scheme: dark;
+}
+.gym-shell { background: var(--theme-paper); color: var(--theme-ink); --ink: var(--theme-ink); --muted: var(--theme-muted); --line: var(--theme-line); --paper: var(--theme-paper); --white: var(--theme-surface); }
+.gym-shell .sidebar { background: var(--theme-sidebar); }
+.gym-shell nav button.active { background: var(--theme-active); }
+.gym-shell .primary, .auth-page .primary { background: var(--gym-brand-color, #d41514); color: var(--theme-accent-ink); }
+.gym-shell .primary:hover, .auth-page .primary:hover { background: var(--gym-brand-color, #d41514); filter: brightness(.9); }
+.gym-shell .workspace, .gym-shell .recent, .gym-shell .summary article:not(:first-child), .gym-shell .report-section,
+.gym-shell input, .gym-shell select, .gym-shell textarea, .gym-shell .secondary, .gym-shell .modal,
+.gym-shell .branding-preview, .gym-shell .branding-notice { background: var(--theme-surface); color: var(--theme-ink); border-color: var(--theme-line); }
+.gym-shell th, .gym-shell .search, .gym-shell .avatar { background: var(--theme-soft); color: var(--theme-ink); }
+.gym-shell .eyebrow, .gym-shell .overview-hero .eyebrow { color: var(--gym-brand-color, #b91111); }
+.gym-shell .summary article:first-child .metric-icon { background: var(--gym-brand-color, #d41514); color: var(--theme-accent-ink); }
+.gym-shell [data-gym-theme], .branding-fields { min-width: 0; }
+.gym-logo { width: 42px; height: 42px; object-fit: contain; flex: none; background: #fff; padding: 3px; border-radius: 5px; }
+.branding-preview .gym-logo { width: 64px; height: 64px; }
+.qr-document .gym-logo { display: block; width: 64px; height: 64px; margin: 0 auto 16px; }
+.auth-page .login-workspace-brand { color: var(--theme-ink); }
+.branding-fields { border: 0; padding: 0; margin: 0; display: grid; gap: 16px; }
+.theme-selector { margin: 0; padding: 0; border: 0; min-width: 0; }
+.theme-selector legend { margin-bottom: 10px; font-weight: 700; }
+.theme-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.theme-option { border: 2px solid var(--line); border-radius: 8px; padding: 12px; cursor: pointer; display: flex; flex-direction: column; gap: 8px; }
+.theme-option.selected { border-color: var(--gym-brand-color, #d41514); }
+.theme-option input { width: 18px; height: 18px; min-height: 0; accent-color: var(--gym-brand-color, #d41514); }
+.theme-option small { font-weight: 400; line-height: 1.5; }
+.theme-sample { height: 86px; position: relative; border-radius: 4px; overflow: hidden; }
+.theme-sample i { position: absolute; inset: 0 auto 0 0; width: 24%; }
+.theme-sample b { position: absolute; left: 34%; top: 50%; width: 46%; height: 14px; border-radius: 2px; }
+.theme-sample > span { position: absolute; left: 34%; top: 17%; font-size: 10px; }
+.auth-page, .auth-page .auth-panel { background: var(--theme-paper); color: var(--theme-ink); }
+.auth-page .auth-copy p, .auth-page .eyebrow { color: var(--theme-muted); }
+.auth-page .auth-form input { background: var(--theme-surface); color: var(--theme-ink); border-color: var(--theme-line); }
+.auth-page .auth-aside span, .auth-page .auth-aside strong em, .auth-page .auth-back { color: var(--gym-brand-color, #d41514); }
+.auth-page[data-gym-theme="black-amber"] .auth-brand { color: #f5f5f5; }
+.auth-page[data-gym-theme="black-amber"] .auth-gos-logo { background: #f5f2ef; border-radius: 4px; }
+@media (max-width: 640px) { .theme-options { grid-template-columns: 1fr; } }
+
+/* Branding settings use their own single-column form, rather than the global form grid. */
+.branding-workspace { width: 100%; max-width: 1120px; gap: 22px; margin: 28px 0 0; }
+.branding-workspace .branding-intro { padding: 0; }
+.branding-intro h2 { margin: 8px 0; font-size: 26px; letter-spacing: -.6px; }
+.branding-intro p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.6; }
+.branding-workspace .branding-form { display: flex; flex-direction: column; padding: 0; gap: 18px; min-width: 0; }
+.branding-workspace .branding-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; margin: 0; padding: 0; border: 0; }
+.branding-workspace .branding-section { padding: clamp(20px, 2.4vw, 30px); }
+.branding-section-heading { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 24px; }
+.branding-step { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--theme-soft); color: var(--muted); font-size: 11px; font-weight: 700; }
+.branding-section-heading h3 { font-size: 17px; margin: 0 0 5px; letter-spacing: -.2px; }
+.branding-section-heading p { font-size: 12px; line-height: 1.6; margin: 0; color: var(--muted); }
+.branding-identity-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, .65fr); gap: 30px; align-items: stretch; }
+.branding-identity-fields { display: grid; gap: 22px; align-content: start; min-width: 0; }
+.branding-workspace form label, .branding-field-label, .branding-workspace legend { color: var(--ink); font-size: 12px; font-weight: 600; }
+.branding-field-label { display: block; margin-bottom: 9px; }
+.branding-identity-fields > label { gap: 9px; }
+.branding-workspace input:not([type="radio"]):not([type="file"]), .branding-workspace select { min-height: 46px; border-radius: 6px; font-size: 13px; }
+.branding-upload { display: flex; align-items: center; gap: 16px; padding: 18px; border: 1px dashed var(--line); border-radius: 8px; }
+.branding-upload-mark { flex: none; width: 64px; height: 64px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 8px; background: var(--theme-soft); }
+.branding-upload-mark .gym-logo { width: 58px; height: 58px; }
+.branding-upload-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 9px; }
+.branding-upload-actions .secondary { min-height: 34px; padding: 0 11px; border: 1px solid var(--line); border-radius: 5px; }
+.branding-upload small { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.branding-remove { padding: 6px 0; background: none; border: 0; color: var(--muted); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+.branding-preview-card { padding: 22px; border: 1px solid var(--line); border-radius: 8px; background: var(--theme-soft); display: flex; flex-direction: column; justify-content: center; }
+.branding-preview-label { color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: 1.3px; }
+.branding-workspace .branding-preview { min-height: 0; background: none; border: 0; padding: 26px 0 22px; gap: 13px; }
+.branding-preview > div { min-width: 0; }
+.branding-preview strong { font-size: 16px; overflow-wrap: anywhere; }
+.branding-preview small { line-height: 1.5; }
+.branding-preview-card > p { border-top: 1px solid var(--line); margin: 0; padding-top: 14px; font-size: 11px; line-height: 1.6; color: var(--muted); }
+.branding-workspace .theme-selector legend { padding: 0; margin-bottom: 12px; }
+.branding-workspace .theme-options { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.branding-workspace .theme-option { display: flex; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 9px; background: var(--theme-surface); min-width: 0; transition: border-color .15s, box-shadow .15s; }
+.branding-workspace .theme-option:hover { border-color: var(--muted); }
+.branding-workspace .theme-option.selected { border-color: var(--gym-brand-color); box-shadow: 0 0 0 1px var(--gym-brand-color); }
+.theme-option-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.theme-option-heading strong { font-size: 13px; font-weight: 700; }
+.branding-workspace .theme-option input { flex: none; width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+.branding-workspace .theme-sample { display: block; width: 100%; height: 122px; border: 1px solid rgb(120 120 120 / 12%); border-radius: 5px; }
+.branding-workspace .theme-sample > i { width: 22%; padding: 15px 9px; display: flex; flex-direction: column; gap: 9px; }
+.branding-workspace .theme-sample > i > b { position: static; width: 15px; height: 15px; border-radius: 3px; margin-bottom: 5px; }
+.theme-sample > i > em { width: 100%; height: 3px; background: rgb(255 255 255 / 27%); border-radius: 2px; }
+.branding-workspace .theme-sample .theme-mini-content { position: absolute; top: 17px; left: 29%; right: 8%; font-size: 9px; }
+.theme-mini-content > strong { font-size: 9px; }
+.theme-mini-cards { display: flex; gap: 5px; margin-top: 12px; }
+.branding-workspace .theme-mini-cards b { position: static; height: 18px; width: 33.33%; background: rgb(130 130 130 / 16%); border-radius: 2px; }
+.theme-mini-chart { display: flex; gap: 7px; align-items: flex-end; height: 28px; margin-top: 10px; }
+.branding-workspace .theme-mini-chart i { position: static; width: 18%; height: 35%; opacity: .7; border-radius: 2px 2px 0 0; }
+.branding-workspace .theme-mini-chart i:nth-child(2) { height: 60%; }
+.branding-workspace .theme-mini-chart i:nth-child(3) { height: 48%; }
+.branding-workspace .theme-mini-chart i:nth-child(4) { height: 90%; }
+.theme-option-description { flex: 1; font-size: 11px; color: var(--muted); font-weight: 400; line-height: 1.6; }
+.theme-selection { display: flex; gap: 5px; align-items: center; color: var(--muted); font-size: 10px; font-weight: 600; }
+.theme-option.selected .theme-selection { color: var(--ink); }
+.branding-accent-row { display: flex; align-items: flex-end; gap: 22px; margin-top: 25px; padding-top: 23px; border-top: 1px solid var(--line); }
+.branding-accent-row > label { width: 240px; flex: none; gap: 9px; }
+.branding-accent-control { position: relative; }
+.branding-accent-control > span { position: absolute; top: 15px; left: 13px; width: 16px; height: 16px; border: 1px solid rgb(0 0 0 / 10%); border-radius: 4px; pointer-events: none; }
+.branding-accent-control select { padding-left: 40px; }
+.branding-accent-row > p { margin: 0 0 11px; max-width: 310px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+.branding-savebar { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 0 0 4px; }
+.branding-savebar p { margin: 0; color: var(--muted); font-size: 12px; }
+.branding-workspace .branding-savebar .primary { flex: none; align-self: center; width: auto; height: 44px; min-height: 44px; padding: 0 22px; }
+.branding-workspace .branding-notice { padding: 12px 16px; margin: 0; font-size: 12px; border: 1px solid var(--line); border-radius: 6px; }
+.branding-workspace .branding-platform { display: flex; align-items: center; gap: 9px; padding: 18px 0 0; border-top: 1px solid var(--line); color: var(--muted); }
+.branding-workspace .branding-platform p { margin: 0; font-size: 11px; line-height: 1.6; }
+@media (max-width: 1100px) {
+  .branding-identity-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .branding-preview-card { padding: 18px 22px; }
+  .branding-workspace .branding-preview { padding: 16px 0; }
+  .branding-preview .gym-logo { width: 48px; height: 48px; }
+}
+@media (max-width: 640px) {
+  .branding-workspace .theme-options { grid-template-columns: minmax(0, 1fr); }
+  .branding-workspace .theme-sample { height: 135px; }
+  .branding-accent-row { align-items: stretch; flex-direction: column; gap: 10px; }
+  .branding-accent-row > label { width: 100%; }
+  .branding-accent-row > p { margin: 0; }
+  .branding-savebar { align-items: stretch; flex-direction: column; gap: 14px; }
+  .branding-workspace .branding-savebar .primary { width: 100%; }
+  .branding-upload { padding: 13px; gap: 12px; }
+}

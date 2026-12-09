@@ -7,6 +7,7 @@ import {
   IsEnum,
   IsInt,
   IsNumber,
+  IsObject,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -23,6 +24,7 @@ const optionalNumber = ({ value }: { value: unknown }) =>
   value === "" || value === null || value === undefined ? null : Number(value);
 
 export class CreateMemberDto {
+  @IsOptional() @IsObject() customFields?: Record<string, unknown>;
   @IsString() @IsNotEmpty() branchId!: string;
   @IsString() @IsNotEmpty() @MaxLength(100) firstName!: string;
   @IsString() @IsNotEmpty() @MaxLength(100) lastName!: string;
@@ -41,6 +43,7 @@ export class CreateMemberDto {
 }
 
 export class UpdateMemberDto {
+  @IsOptional() @IsObject() customFields?: Record<string, unknown>;
   @IsOptional() @IsString() @IsNotEmpty() branchId?: string;
   @IsOptional() @IsString() @IsNotEmpty() @MaxLength(100) firstName?: string;
   @IsOptional() @IsString() @IsNotEmpty() @MaxLength(100) lastName?: string;

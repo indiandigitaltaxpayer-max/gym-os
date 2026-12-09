@@ -1610,3 +1610,31 @@ Render access confirmed for IndianDigitalTaxPayer's workspace. Committed and pus
 
 2026-12-08 branding acceptance: Product owner accepted the charcoal GOS logo with a red outline, barbell and rising S terminal. Added it to the sign-in header, removed the extra dumbbell placeholder and prepared an exact 1024 x 1024 off-white PNG for Meta and browser icons. Web TypeScript check passed. Publishing the approved branding to staging; hosted verification pending.
 
+
+2026-12-08 branding publication: Web deployment dep-dcbu97eq1p3s73bt3010 for commit 3aee873 reached Live. Hosted homepage returned HTTP 200 with square icon metadata, and the exact 1024 x 1024 PNG asset returned HTTP 200. Header logo reference is client-rendered after authentication readiness; public asset availability was checked separately. Ready for owner Meta app-icon upload.
+
+
+2026-12-08 Meta Basic settings: Product owner uploaded the approved square icon, selected the category and confirmed the missing-fields warnings disappeared. This confirms Basic settings completion, not business verification or App Review approval.
+
+
+2026-12-08 hosted webhook setup: Product owner saved WHATSAPP_APP_ID, WHATSAPP_APP_SECRET, WHATSAPP_WEBHOOK_VERIFY_TOKEN and WHATSAPP_PLATFORM_WEBHOOK_URL in the API service. Key presence confirmed in Render UI with values masked. Render connector transport failed, so used existing Dashboard session to start API deploy dep-dcc371om7kps73dsp1sg at commit 3aee873. Deployment and Meta callback verification remain in progress; outgoing messaging flags remain as previously configured.
+
+
+2026-12-08 webhook API verification: Dashboard deployment dep-dcc371om7kps73dsp1sg at 3aee873 reached Live. Public API health returned HTTP 200. GET /v1/webhooks/whatsapp without verification parameters returned HTTP 403 as expected. The correct-token Meta challenge and signed Meta callbacks remain unverified until owner registers the callback. No credential values were read.
+
+
+2026-12-08 Meta callback verification: Product owner configured the hosted /v1/webhooks/whatsapp callback and confirmed Verify and save succeeded. This establishes successful Meta GET challenge verification with the saved token. Webhook field subscriptions, signed sample POST callback and real delivery routing remain pending.
+
+
+2026-12-08 webhook subscription: Product owner confirmed messages is subscribed and Meta's sample webhook test succeeded. Hosted GET verification and signed sample POST acknowledgement are passed. Actual tenant authorization, WABA subscription/number registration and real delivery routing remain unverified. Business verification remains In review at the last owner screenshot.
+
+
+2026-12-08 local gym improvements: Added VOUCHERS expense category and additive migration for tenant theme and logo fields. Owner-only audited branding now supports Classic Red, Black & Amber and Ocean Blue, independent accent selection, and bounded PNG/JPEG logo upload/removal with first-letter fallback. Logos are durable in the tenant DB and shown in workspace, sign-in branding and attendance QR cards. Local migration applied; API/web typechecks and production builds passed, API suite passed 27 suites/144 tests before the final Vouchers DTO test addition, and the final branding suite passed 10 tests. Authenticated local demo smoke passed theme persistence/public lookup, SVG rejection and removal, restoring original branding afterward. Owner visual acceptance and staging deployment pending. Expense categories remain fixed; no Owner category editor yet. See docs/GYM_BRANDING.md.
+
+
+2026-12-08 local sign-in fix: Preview used 127.0.0.1 while the default API URL used localhost, causing browser session-cookie issues. Switched the default web API URL to same-origin /v1 and added a development-only proxy to 127.0.0.1:4000. Added sign-in/loading network-error recovery. Verified via local web proxy: login 201, session cookie set, authenticated /auth/me 200; web TypeScript passed.
+
+2026-12-09 local branding layout: Replaced the inherited two-column form grid that squeezed the controls and stretched Save branding. Added separate Gym identity and Workspace appearance cards, a compact logo upload control and identity preview, wide theme cards with dashboard illustrations, and a compact save footer. Web TypeScript passed. Visually verified the refreshed local page in Chrome at desktop and narrow window widths; theme cards stack at narrow widths. Local preview remains open at http://127.0.0.1:3001/. Owner acceptance and staging deployment remain pending.
+
+2026-12-09 custom member fields: Implemented Owner-only Member form settings with six types, 20 active fields, required flags, ordering, live previews and archival. Added tenant-scoped definition/value tables with composite foreign keys and an additive local migration. Shared Add/Edit Member form supports inline custom errors and preserves old records when new required fields are omitted; authenticated profiles retain archived answers. Backend validates scalar types/options/limits, enforces Owner/tenant/branch access, serializes configuration and answers per gym, and commits member/answers/audit together. All 28 API suites / 177 tests passed; after fixing a partial-DTO update issue found in integration, the focused 32 tests and isolated PostgreSQL/HTTP smoke passed again. API/web production builds passed. Chrome settings page and dropdown draft preview verified; no default fields were added to the demo gym. Local preview open on Member form; not committed or deployed. CSV/custom reporting and lead-conversion questions remain outside this version. See docs/MEMBER_CUSTOM_FIELDS.md.
+

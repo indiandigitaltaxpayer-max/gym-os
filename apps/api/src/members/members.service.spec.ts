@@ -27,7 +27,7 @@ describe("MembersService", () => {
       membership: { updateMany: jest.fn() },
       $transaction: jest.fn().mockResolvedValue([[], 0]),
     };
-    const service = new MembersService(prisma as never);
+    const service = new MembersService(prisma as never, {} as never);
 
     const result = await service.list(frontDesk, {
       search: "Asha",
@@ -51,7 +51,7 @@ describe("MembersService", () => {
 
   it("rejects member creation in a branch not assigned to the staff user", async () => {
     const prisma = { branch: { findFirst: jest.fn() } };
-    const service = new MembersService(prisma as never);
+    const service = new MembersService(prisma as never, {} as never);
 
     await expect(service.create(frontDesk, {
       branchId: "branch-b",
@@ -68,7 +68,7 @@ describe("MembersService", () => {
       membership: { updateMany: jest.fn() },
       $transaction: jest.fn().mockResolvedValue([]),
     };
-    const service = new MembersService(prisma as never);
+    const service = new MembersService(prisma as never, {} as never);
 
     await expect(service.detail(owner, "member-from-another-tenant")).rejects.toThrow(NotFoundException);
     expect(prisma.member.findFirst).toHaveBeenCalledWith(expect.objectContaining({

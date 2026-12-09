@@ -1,4 +1,5 @@
 "use client";
+import { GymLogo } from "./gym-logo";
 
 import { BrowserQRCodeReader, type IScannerControls } from "@zxing/browser";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
@@ -23,7 +24,7 @@ type QrCredential = { token: string; issuedAt: string; regenerated: boolean };
 const dateTime = (value: string) => new Date(value).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const date = (value: string) => new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
-export function AttendancePanel({ branches, brandName, onNotice, onAttendanceChanged }: { branches: Branch[]; brandName: string; onNotice: (message: string) => void; onAttendanceChanged: () => Promise<void> }) {
+export function AttendancePanel({ branches, brandName, brandLogo, onNotice, onAttendanceChanged }: { branches: Branch[]; brandName: string; brandLogo?: string | null; onNotice: (message: string) => void; onAttendanceChanged: () => Promise<void> }) {
   const [branchId, setBranchId] = useState(branches[0]?.id ?? "");
   const [memberQuery, setMemberQuery] = useState("");
   const [members, setMembers] = useState<AttendanceMember[]>([]);
@@ -171,7 +172,7 @@ export function AttendancePanel({ branches, brandName, onNotice, onAttendanceCha
     </section>
 
     {scanOpen && <QrScanner branchName={branches.find((branch) => branch.id === branchId)?.name ?? "branch"} message={scanMessage} onMessage={setScanMessage} onScan={qrCheckIn} onClose={() => { setScanOpen(false); setScanMessage(""); }} />}
-    {qr && <QrModal value={qr} brandName={brandName} onRegenerate={() => void issueQr(qr.member)} onRevoke={() => void revokeQr()} onClose={() => setQr(null)} />}
+    {qr && <QrModal value={qr} brandName={brandName} brandLogo={brandLogo} onRegenerate={() => void issueQr(qr.member)} onRevoke={() => void revokeQr()} onClose={() => setQr(null)} />}
   </div>;
 }
 
@@ -208,6 +209,6 @@ function QrScanner({ branchName, message, onMessage, onScan, onClose }: { branch
   return <div className="modal-backdrop" role="presentation" onMouseDown={onClose}><div className="modal scanner-modal" role="dialog" aria-modal="true" aria-labelledby="scanner-title" onMouseDown={(event) => event.stopPropagation()}><div className="modal-title"><div><span className="eyebrow">{branchName.toUpperCase()}</span><h2 id="scanner-title">Scan member QR</h2></div><button className="icon-button" onClick={onClose} aria-label="Close"><X size={20} /></button></div><div className="scanner-content"><div className="camera-frame"><video ref={videoRef} muted playsInline />{!cameraActive && <button className="secondary" onClick={() => void startCamera()}><Camera size={17} /> Start camera</button>}</div>{message && <div className={`scan-result${message.includes("successfully") ? " success" : ""}`}>{message.includes("successfully") ? <Check size={18} /> : <Ban size={18} />}{message}</div>}<form className="token-form" onSubmit={(event) => void submit(event)}><label>QR token<input name="token" required autoComplete="off" placeholder="Paste or scan credential" /></label><button className="primary" type="submit"><QrCode size={16} /> Check in</button></form></div></div></div>;
 }
 
-function QrModal({ value, brandName, onRegenerate, onRevoke, onClose }: { value: { member: AttendanceMember; credential: QrCredential; image: string }; brandName: string; onRegenerate: () => void; onRevoke: () => void; onClose: () => void }) {
-  return <div className="modal-backdrop" role="presentation" onMouseDown={onClose}><div className="modal qr-modal print-document" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()}><div className="modal-title no-print"><div><span className="eyebrow">MEMBER CREDENTIAL</span><h2>Attendance QR</h2></div><div className="profile-actions"><button className="icon-button" title="Print member QR" onClick={() => window.print()}><Printer size={17} /></button><button className="icon-button" onClick={onClose} aria-label="Close"><X size={20} /></button></div></div><div className="qr-document"><span className="brand-mark">{brandName.slice(0, 1).toUpperCase()}</span><small className="qr-gym-name">{brandName}</small><h2>{value.member.firstName} {value.member.lastName}</h2><p>{value.member.memberNumber}</p><img src={value.image} alt={`Attendance QR for ${value.member.firstName} ${value.member.lastName}`} /><small>Present this code to authenticated reception staff.</small><small>Issued {dateTime(value.credential.issuedAt)}</small></div><div className="profile-footer no-print"><button className="secondary danger" onClick={onRevoke}><Ban size={16} /> Revoke</button><button className="secondary" onClick={onRegenerate}><RefreshCw size={16} /> Replace QR</button></div></div></div>;
+function QrModal({ value, brandName, brandLogo, onRegenerate, onRevoke, onClose }: { value: { member: AttendanceMember; credential: QrCredential; image: string }; brandName: string; brandLogo?: string | null; onRegenerate: () => void; onRevoke: () => void; onClose: () => void }) {
+  return <div className="modal-backdrop" role="presentation" onMouseDown={onClose}><div className="modal qr-modal print-document" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()}><div className="modal-title no-print"><div><span className="eyebrow">MEMBER CREDENTIAL</span><h2>Attendance QR</h2></div><div className="profile-actions"><button className="icon-button" title="Print member QR" onClick={() => window.print()}><Printer size={17} /></button><button className="icon-button" onClick={onClose} aria-label="Close"><X size={20} /></button></div></div><div className="qr-document"><GymLogo name={brandName} logo={brandLogo} /><small className="qr-gym-name">{brandName}</small><h2>{value.member.firstName} {value.member.lastName}</h2><p>{value.member.memberNumber}</p><img src={value.image} alt={`Attendance QR for ${value.member.firstName} ${value.member.lastName}`} /><small>Present this code to authenticated reception staff.</small><small>Issued {dateTime(value.credential.issuedAt)}</small></div><div className="profile-footer no-print"><button className="secondary danger" onClick={onRevoke}><Ban size={16} /> Revoke</button><button className="secondary" onClick={onRegenerate}><RefreshCw size={16} /> Replace QR</button></div></div></div>;
 }

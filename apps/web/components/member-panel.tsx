@@ -9,7 +9,6 @@ import {
   ChevronRight,
   Eye,
   Pencil,
-  Plus,
   RotateCcw,
   Search,
   StickyNote,
@@ -20,6 +19,8 @@ import {
 } from "lucide-react";
 import { DirectUpiActions } from "./direct-upi";
 import { apiFetch, responseMessage } from "../lib/api";
+import { MemberForm } from "./member-form";
+import { memberFormPayload, memberSaveError, type MemberFieldValue } from "../lib/member-fields";
 
 type Branch = { id: string; name: string };
 type Plan = { id: string; name: string; durationDays: number; priceMinor: number; isActive: boolean };
@@ -47,6 +48,7 @@ type Member = {
   memberships: Membership[];
 };
 type MemberDetail = Member & {
+  customFieldValues: MemberFieldValue[];
   notes: { id: string; body: string; createdAt: string; author: { id: string; name: string } }[];
   invoices?: { id: string; invoiceNumber: string; issuedAt: string; dueAt: string; status: string; totalMinor: number; paidMinor: number }[];
 };
@@ -104,13 +106,13 @@ export function MemberPanel({ branches, canRecordPayments, canWrite, canSell, ca
   }
 
   async function saveMember(formData: FormData) {
-    const values = Object.fromEntries(formData);
+    const values = memberFormPayload(formData);
     const isNew = editing === "new";
     const response = await apiFetch(isNew ? "/members" : `/members/${editing?.id}`, {
       method: isNew ? "POST" : "PATCH",
       body: JSON.stringify(values),
     });
-    if (!response.ok) return onNotice(await responseMessage(response, `Could not ${isNew ? "create" : "update"} member`));
+    if (!response.ok) throw await memberSaveError(response);
     const result: MutationResponse = await response.json();
     setEditing(null);
     setSelected(null);
@@ -208,38 +210,13 @@ export function MemberPanel({ branches, canRecordPayments, canWrite, canSell, ca
   </section>;
 }
 
-function MemberForm({ member, branches, onClose, onSave }: { member?: MemberDetail; branches: Branch[]; onClose: () => void; onSave: (data: FormData) => Promise<void> }) {
-  return <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
-    <div className="modal member-form-modal" role="dialog" aria-modal="true" aria-labelledby="member-form-title" onMouseDown={(event) => event.stopPropagation()}>
-      <div className="modal-title"><div><span className="eyebrow">{member ? "EDIT PROFILE" : "NEW PROFILE"}</span><h2 id="member-form-title">{member ? `${member.firstName} ${member.lastName}` : "Add member"}</h2></div><button className="icon-button" onClick={onClose} aria-label="Close"><X size={20} /></button></div>
-      <form action={onSave}>
-        <label>First name<input required name="firstName" autoFocus defaultValue={member?.firstName} /></label>
-        <label>Last name<input required name="lastName" defaultValue={member?.lastName} /></label>
-        <label>Phone<input required name="phone" type="tel" defaultValue={member?.phone} /></label>
-        <label>Email<input name="email" type="email" defaultValue={member?.email ?? ""} /></label>
-        <label>Date of birth<input name="dateOfBirth" type="date" defaultValue={dateInput(member?.dateOfBirth)} /></label>
-        <label>Gender<select name="gender" defaultValue={member?.gender ?? ""}><option value="">Not specified</option><option value="M">Male</option><option value="F">Female</option></select></label>
-        <label>Height (cm)<input name="heightCm" type="number" min="80" max="250" step="1" defaultValue={member?.heightCm ?? ""} /></label>
-        <label>Weight (kg)<input name="weightKg" type="number" min="20" max="400" step="0.1" defaultValue={member?.weightKg ?? ""} /></label>
-        <label>Emergency contact<input name="emergencyName" defaultValue={member?.emergencyName ?? ""} /></label>
-        <label>Emergency phone<input name="emergencyPhone" type="tel" defaultValue={member?.emergencyPhone ?? ""} /></label>
-        <label>Home branch<select required name="branchId" defaultValue={member?.homeBranchId ?? branches[0]?.id}>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
-        <label>Status<select name="status" defaultValue={member?.status ?? "LEAD"}>{statuses.map((value) => <option key={value} value={value}>{value.toLowerCase()}</option>)}</select></label>
-        <label>Joined on<input name="joinedAt" type="date" defaultValue={dateInput(member?.joinedAt) || dateInput(new Date().toISOString())} /></label>
-        <label>Source<input name="source" placeholder="Walk-in, referral, campaign..." defaultValue={member?.source ?? ""} /></label>
-        <label className="full">Address<textarea name="address" rows={3} defaultValue={member?.address ?? ""} /></label>
-        <div className="form-actions full"><button type="button" className="secondary" onClick={onClose}>Cancel</button><button className="primary" type="submit"><Plus size={17} /> {member ? "Save changes" : "Add member"}</button></div>
-      </form>
-    </div>
-  </div>;
-}
-
 function MemberProfile({ member, canRecordPayments, onPaymentRecorded, canWrite, canSell, canManageMemberships, canReadBilling, onClose, onEdit, onArchive, onAddNote, onAssign, onRenew, onFreeze, onResume, onCancel }: { member: MemberDetail; canRecordPayments: boolean; onPaymentRecorded: () => Promise<void>; canWrite: boolean; canSell: boolean; canManageMemberships: boolean; canReadBilling: boolean; onClose: () => void; onEdit: () => void; onArchive: (member: MemberDetail, archive: boolean) => Promise<void>; onAddNote: (event: FormEvent<HTMLFormElement>) => Promise<void>; onAssign: () => void; onRenew: (membership: Membership) => void; onFreeze: (membership: Membership) => void; onResume: (membership: Membership) => Promise<void>; onCancel: (membership: Membership) => void }) {
   const current = member.memberships.find((membership) => ["ACTIVE", "FROZEN", "PENDING"].includes(membership.status));
   return <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
     <div className="modal member-profile-modal" role="dialog" aria-modal="true" aria-labelledby="member-profile-title" onMouseDown={(event) => event.stopPropagation()}>
       <div className="modal-title"><div><span className="eyebrow">{member.memberNumber}</span><h2 id="member-profile-title">{member.firstName} {member.lastName}</h2></div><div className="profile-actions">{canWrite && !member.archivedAt && <button className="icon-button" title="Edit member" aria-label="Edit member" onClick={onEdit}><Pencil size={17} /></button>}<button className="icon-button" onClick={onClose} aria-label="Close"><X size={20} /></button></div></div>
       <div className="profile-content">
+        {!!member.customFieldValues?.length && <section className="member-custom-profile"><h3>Additional information</h3><div className="profile-grid">{[...member.customFieldValues].sort((a, b) => a.field.position - b.field.position).map((item) => <ProfileField key={item.fieldId} label={item.field.label + (item.field.archivedAt ? " (archived)" : "")} value={typeof item.value === "boolean" ? item.value ? "Yes" : "No" : String(item.value)} />)}</div></section>}
         {member.archivedAt && <div className="archived-banner">Archived on {new Date(member.archivedAt).toLocaleDateString("en-IN")}</div>}
         <div className="profile-grid">
           <ProfileField label="Status" value={member.status.toLowerCase()} />

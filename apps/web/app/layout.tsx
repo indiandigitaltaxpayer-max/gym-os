@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./gym-themes.css";
+import "./member-fields.css";
 import { publicOperator } from "../lib/public-operator";
 
 export const metadata: Metadata = {

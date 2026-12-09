@@ -108,6 +108,7 @@ enum ExpenseCategory {
   MARKETING
   SOFTWARE
   SUPPLIES
+  VOUCHERS
   OTHER
 }
 
@@ -246,7 +247,17 @@ model PlatformSubscriptionPlan {
   updatedAt     DateTime @updatedAt
 }
 
+enum MemberCustomFieldType {
+  TEXT
+  LONG_TEXT
+  NUMBER
+  DATE
+  DROPDOWN
+  CHECKBOX
+}
+
 model Tenant {
+  memberCustomFields MemberCustomField[]
   whatsappConnectionRevision Int @default(0)
   whatsappConnections GymWhatsAppConnection[]
   whatsappSignupStates GymWhatsAppSignupState[]
@@ -261,6 +272,8 @@ model Tenant {
   name                  String
   brandName             String?
   brandColor            String                 @default("#D9F25F")
+  brandTheme            String                 @default("classic-red")
+  brandLogoDataUrl      String?                @db.Text
   slug                  String                 @unique
   status                TenantStatus           @default(TRIAL)
   currency              String                 @default("INR")
@@ -484,6 +497,7 @@ model UserBranch {
 }
 
 model Member {
+  customFieldValues MemberCustomFieldValue[]
   id                String              @id @default(cuid())
   tenantId          String
   homeBranchId      String
@@ -515,9 +529,44 @@ model Member {
   convertedFromLead Lead?
 
   @@unique([tenantId, memberNumber])
+  @@unique([tenantId, id])
   @@index([tenantId, phone])
   @@index([tenantId, status])
   @@index([tenantId, homeBranchId, archivedAt])
+}
+
+model MemberCustomField {
+  id String @id @default(cuid())
+  tenantId String
+  label String
+  labelKey String
+  type MemberCustomFieldType
+  options String[] @default([])
+  required Boolean @default(false)
+  position Int @default(0)
+  archivedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  values MemberCustomFieldValue[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, labelKey])
+  @@index([tenantId, archivedAt, position])
+}
+
+model MemberCustomFieldValue {
+  id String @id @default(cuid())
+  tenantId String
+  memberId String
+  fieldId String
+  value Json
+  updatedAt DateTime @updatedAt
+  member Member @relation(fields: [tenantId, memberId], references: [tenantId, id], onDelete: Cascade)
+  field MemberCustomField @relation(fields: [tenantId, fieldId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, memberId, fieldId])
+  @@index([tenantId, fieldId])
 }
 
 model Lead {

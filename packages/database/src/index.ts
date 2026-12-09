@@ -4,6 +4,7 @@ export {
   InvoiceStatus,
   MembershipStatus,
   MemberStatus,
+  MemberCustomFieldType,
   Gender,
   PaymentStatus,
   PaymentMethod,

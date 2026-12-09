@@ -3,6 +3,7 @@ import { AuditAction, Gender, MemberStatus, Permission, Prisma, RoleName } from 
 import type { AuthPrincipal } from "../auth/auth.types";
 import { PrismaService } from "../common/prisma.service";
 import { AddMemberNoteDto, CreateMemberDto, ListMembersQueryDto, UpdateMemberDto } from "./members.dto";
+import { MemberFieldsService } from "./member-fields.service";
 
 const listInclude = {
   homeBranch: { select: { id: true, name: true } },
@@ -32,7 +33,7 @@ type MemberProfileData = {
 
 @Injectable()
 export class MembersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly fields: MemberFieldsService) {}
 
   async list(principal: AuthPrincipal, query: ListMembersQueryDto) {
     await this.refreshMembershipStatuses(principal.tenantId);
@@ -72,6 +73,7 @@ export class MembersService {
     const member = await this.prisma.member.findFirst({
       where: { id: memberId, tenantId: principal.tenantId, ...this.memberScope(principal) },
       include: {
+        customFieldValues: { where: { tenantId: principal.tenantId }, include: { field: { select: { id: true, label: true, type: true, position: true, archivedAt: true } } } },
         homeBranch: { select: { id: true, name: true } },
         memberships: { include: { plan: true, freezes: { orderBy: { startedAt: "desc" } } }, orderBy: { createdAt: "desc" } },
         ...(principal.permissions.includes(Permission.PAYMENT_READ) ? { invoices: { include: { lineItems: true }, orderBy: { issuedAt: "desc" } } } : {}),
@@ -89,6 +91,7 @@ export class MembersService {
     await this.requireBranch(principal, dto.branchId);
     const warnings = await this.duplicateWarnings(principal.tenantId, dto.phone, dto.email);
     const member = await this.prisma.$transaction(async (tx) => {
+      await this.fields.lock(tx, principal.tenantId);
       const tenant = await tx.tenant.update({
         where: { id: principal.tenantId },
         data: { memberSequence: { increment: 1 } },
@@ -107,6 +110,7 @@ export class MembersService {
         },
         include: listInclude,
       });
+      await this.fields.saveAnswers(tx, principal.tenantId, created.id, dto.customFields, true);
       await tx.auditEvent.create({
         data: { tenantId: principal.tenantId, actorUserId: principal.userId, action: AuditAction.CREATE, entityType: "Member", entityId: created.id, metadata: { memberNumber: created.memberNumber }, ipAddress },
       });
@@ -122,11 +126,13 @@ export class MembersService {
     const warnings = await this.duplicateWarnings(principal.tenantId, dto.phone, dto.email, memberId);
     const data = this.memberData(dto);
     const member = await this.prisma.$transaction(async (tx) => {
+      await this.fields.lock(tx, principal.tenantId);
       const updated = await tx.member.update({
         where: { id: memberId },
         data: { ...data, ...(dto.branchId ? { homeBranchId: dto.branchId } : {}) },
         include: listInclude,
       });
+      await this.fields.saveAnswers(tx, principal.tenantId, memberId, dto.customFields, false);
       await tx.auditEvent.create({
         data: { tenantId: principal.tenantId, actorUserId: principal.userId, action: AuditAction.UPDATE, entityType: "Member", entityId: memberId, metadata: { fields: Object.keys(dto) }, ipAddress },
       });

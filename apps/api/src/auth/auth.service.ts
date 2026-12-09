@@ -48,9 +48,9 @@ export class AuthService {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return null;
     const tenant = await this.prisma.tenant.findFirst({
       where: { slug, status: { in: [TenantStatus.ACTIVE, TenantStatus.TRIAL] } },
-      select: { name: true, brandName: true, brandColor: true },
+      select: { name: true, brandName: true, brandColor: true, brandTheme: true, brandLogoDataUrl: true },
     });
-    return tenant ? { brandName: tenant.brandName ?? tenant.name, brandColor: tenant.brandColor } : null;
+    return tenant ? { brandName: tenant.brandName ?? tenant.name, brandColor: tenant.brandColor, brandTheme: tenant.brandTheme, brandLogoDataUrl: tenant.brandLogoDataUrl } : null;
   }
 
   async refresh(refreshToken: string | undefined, metadata: RequestMetadata) {

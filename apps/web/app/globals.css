@@ -674,7 +674,7 @@ fieldset legend { padding: 0 5px; color: #4d5851; font-size: 12px; font-weight: 
 .gym-shell nav { gap: 3px; }
 .gym-shell nav button, .gym-shell .settings { min-height: 44px; padding: 11px 13px; color: #aaa5a1; border-radius: 5px; font-size: 13px; font-weight: 600; transition: background .2s ease, color .2s ease; }
 .gym-shell nav button:hover, .gym-shell .settings:hover { color: #fff; background: #242020; }
-.gym-shell nav button.active { color: #fff; background: #281313; box-shadow: inset 3px 0 0 #d41514; }
+.gym-shell nav button.active { color: #fff; background: #281313; box-shadow: inset 3px 0 0 var(--gym-brand-color, #d41514); }
 .gym-shell .settings { border-top: 1px solid #282525; border-radius: 0; padding-top: 19px; }
 .gym-shell main { padding-inline: clamp(20px, 3vw, 52px); }
 .gym-shell header { height: 106px; }

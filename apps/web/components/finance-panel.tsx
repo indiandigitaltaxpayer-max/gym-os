@@ -7,7 +7,7 @@ import { apiFetch, responseMessage } from "../lib/api";
 type Branch = { id: string; name: string };
 type Expense = { id: string; branchId: string; category: string; description: string; vendor: string | null; vendorReference: string | null; note: string | null; amountMinor: number; status: "UNPAID" | "PAID" | "VOID"; incurredAt: string; dueAt: string | null; paidAt: string | null; paymentMethod: string | null; voidReason: string | null; branch: { name: string } };
 type Summary = { collectedMinor: number; paidExpensesMinor: number; estimatedSurplusMinor: number; estimatedOperatingMarginPercent: number | null; unpaidExpensesMinor: number; unpaidExpenseCount: number; categoryTotals: Record<string, number>; trend: { label: string; collectedMinor: number; paidExpensesMinor: number; surplusMinor: number }[] };
-const categories = ["RENT", "SALARIES", "UTILITIES", "EQUIPMENT", "MAINTENANCE", "MARKETING", "SOFTWARE", "SUPPLIES", "OTHER"];
+const categories = ["RENT", "SALARIES", "UTILITIES", "EQUIPMENT", "MAINTENANCE", "MARKETING", "SOFTWARE", "SUPPLIES", "VOUCHERS", "OTHER"];
 const categoryLabel = (value: string) => value.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
 const inputDate = (value: string) => value.slice(0, 10);
 
