@@ -4,6 +4,7 @@ import type { AuthPrincipal } from "../auth/auth.types";
 import { PrismaService } from "../common/prisma.service";
 import { AddMemberNoteDto, CreateMemberDto, ListMembersQueryDto, UpdateMemberDto } from "./members.dto";
 import { MemberFieldsService } from "./member-fields.service";
+import { mobileTokenHash, newMobileToken } from "../member-mobile/member-mobile.tokens";
 
 const listInclude = {
   homeBranch: { select: { id: true, name: true } },
@@ -155,11 +156,37 @@ export class MembersService {
     });
   }
 
+  async inviteToApp(principal: AuthPrincipal, memberId: string, ipAddress?: string) {
+    const member = await this.requireMember(principal, memberId);
+    if (member.archivedAt) throw new BadRequestException("Reactivate the member before creating an app invitation");
+    const activationCode = newMobileToken();
+    const activationEndsAt = new Date(Date.now() + 60 * 60_000);
+    const activation = { activationHash: mobileTokenHash(activationCode), activationEndsAt };
+    return this.prisma.$transaction(async (tx) => {
+      // Lock the member row while checking the same scope used by the staff directory.
+      const existing = await tx.member.updateMany({
+        where: { id: memberId, tenantId: principal.tenantId, archivedAt: null, ...this.memberScope(principal) },
+        data: { updatedAt: new Date() },
+      });
+      if (!existing.count) throw new NotFoundException("Active member not found");
+      await tx.memberMobileAccount.upsert({
+        where: { memberId }, create: { ...activation, memberId }, update: activation,
+      });
+      const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: principal.tenantId }, select: { slug: true } });
+      await tx.auditEvent.create({
+        data: { tenantId: principal.tenantId, actorUserId: principal.userId, action: AuditAction.INVITE, entityType: "MemberMobileAccount", entityId: memberId, ipAddress },
+      });
+      return { workspace: tenant.slug, memberNumber: member.memberNumber, activationCode, expiresAt: activationEndsAt };
+    });
+  }
+
   async archive(principal: AuthPrincipal, memberId: string, ipAddress?: string) {
     const member = await this.requireMember(principal, memberId);
     if (member.archivedAt) return { success: true };
     await this.prisma.$transaction([
       this.prisma.member.update({ where: { id: memberId }, data: { archivedAt: new Date() } }),
+      this.prisma.memberMobileAccount.updateMany({ where: { memberId }, data: { activationHash: null, activationEndsAt: null } }),
+      this.prisma.memberMobileSession.deleteMany({ where: { memberId } }),
       this.prisma.auditEvent.create({ data: { tenantId: principal.tenantId, actorUserId: principal.userId, action: AuditAction.ARCHIVE, entityType: "Member", entityId: memberId, ipAddress } }),
     ]);
     return { success: true };

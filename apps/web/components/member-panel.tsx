@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
+import { MemberAppAccess } from "./member-app-access";
 import {
   Archive,
   Ban,
@@ -236,6 +237,7 @@ function MemberProfile({ member, canRecordPayments, onPaymentRecorded, canWrite,
         {canReadBilling && <div className="profile-section"><h3>Membership payments</h3>{member.invoices?.map((invoice) => { const balance = invoice.totalMinor - invoice.paidMinor; const today = new Date(); today.setHours(0, 0, 0, 0); const effectiveStatus = ["OPEN", "PARTIALLY_PAID"].includes(invoice.status) && new Date(invoice.dueAt) < today ? "OVERDUE" : invoice.status; return <div className="member-invoice-payment" key={invoice.id}><div className="timeline-row"><div><strong>{invoice.invoiceNumber}</strong><small>{new Date(invoice.issuedAt).toLocaleDateString("en-IN")} · Total ₹{(invoice.totalMinor / 100).toLocaleString("en-IN")} · Balance ₹{(balance / 100).toLocaleString("en-IN")}</small></div><span className={`status ${effectiveStatus.toLowerCase()}`}>{effectiveStatus.toLowerCase().replaceAll("_", " ")}</span></div>{canRecordPayments && balance > 0 && invoice.status !== "VOID" && <DirectUpiActions invoiceId={invoice.id} balanceMinor={balance} onRecorded={onPaymentRecorded} />}</div>; })}{!member.invoices?.length && <p className="empty-profile">No invoices recorded.</p>}</div>}
         <div className="profile-section"><h3>Staff notes</h3>{canWrite && !member.archivedAt && <form className="note-form" onSubmit={(event) => void onAddNote(event)}><textarea required name="body" rows={3} placeholder="Add an internal note" /><button className="primary" type="submit"><StickyNote size={16} /> Add note</button></form>}<div className="notes-list">{member.notes.map((note) => <article key={note.id}><p>{note.body}</p><small>{note.author.name} · {new Date(note.createdAt).toLocaleString("en-IN")}</small></article>)}{!member.notes.length && <p className="empty-profile">No notes yet.</p>}</div></div>
       </div>
+      {canWrite && !member.archivedAt && <div className="profile-content"><MemberAppAccess key={member.id} memberId={member.id} /></div>}
       {canWrite && <div className="profile-footer">{member.archivedAt ? <button className="secondary" onClick={() => void onArchive(member, false)}><RotateCcw size={16} /> Reactivate member</button> : <button className="secondary danger" onClick={() => void onArchive(member, true)}><Archive size={16} /> Archive member</button>}</div>}
     </div>
   </div>;

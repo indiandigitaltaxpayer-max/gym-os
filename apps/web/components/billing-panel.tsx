@@ -20,6 +20,10 @@ type Summary = { revenueThisMonthMinor: number; outstandingMinor: number; overdu
 const date = (value: string) => new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 const dateTime = (value: string) => new Date(value).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
+function InvoiceStatus({ status }: { status: string }) {
+  return <span className={`status ${status.toLowerCase()}`}>{status.replaceAll("_", " ").toLowerCase()}</span>;
+}
+
 export function BillingPanel({ branches, currency, canWrite, canViewSummary, canVoid, canReverse, onNotice }: { branches: Branch[]; currency: string; canWrite: boolean; canViewSummary: boolean; canVoid: boolean; canReverse: boolean; onNotice: (message: string) => void }) {
   const money = useCallback((minor = 0) => new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 2 }).format(minor / 100), [currency]);
   const [items, setItems] = useState<Invoice[]>([]);
@@ -113,10 +117,24 @@ export function BillingPanel({ branches, currency, canWrite, canViewSummary, can
         <select aria-label="Filter invoice status" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">All statuses</option><option value="OPEN">Open</option><option value="PARTIALLY_PAID">Partially paid</option><option value="OVERDUE">Overdue</option><option value="PAID">Paid</option><option value="VOID">Void</option></select>
         <select aria-label="Filter billing branch" value={branchId} onChange={(event) => setBranchId(event.target.value)}><option value="">All branches</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select>
       </div>
-      <div className="table-wrap"><table><thead><tr><th>Invoice</th><th>Member</th><th>Branch</th><th>Due</th><th>Total</th><th>Balance</th><th>Status</th><th><span className="sr-only">View</span></th></tr></thead><tbody>
-        {items.map((invoice) => <tr key={invoice.id}><td><strong>{invoice.invoiceNumber}</strong><small>{date(invoice.issuedAt)}</small></td><td><strong>{invoice.member.firstName} {invoice.member.lastName}</strong><small>{invoice.member.memberNumber}</small></td><td>{invoice.branch.name}</td><td>{date(invoice.dueAt)}</td><td>{money(invoice.totalMinor)}</td><td>{money(invoice.balanceMinor)}</td><td><span className={`status ${invoice.effectiveStatus.toLowerCase()}`}>{invoice.effectiveStatus.toLowerCase().replaceAll("_", " ")}</span></td><td className="row-action"><button className="icon-button compact-icon" title="View invoice" aria-label={`View ${invoice.invoiceNumber}`} onClick={() => void openInvoice(invoice.id)}><Eye size={16} /></button></td></tr>)}
-        {!loading && !items.length && <tr><td className="empty" colSpan={8}>No invoices match these filters.</td></tr>}{loading && <tr><td className="empty" colSpan={8}>Loading invoices...</td></tr>}
+      <div className="table-wrap billing-table"><table><thead><tr><th>Invoice</th><th>Member</th><th>Branch</th><th>Due</th><th>Total</th><th>Balance</th><th>Status</th><th><span className="sr-only">View</span></th></tr></thead><tbody>
+        {items.map((invoice) => <tr key={invoice.id}><td><strong>{invoice.invoiceNumber}</strong><small>{date(invoice.issuedAt)}</small></td><td><strong>{invoice.member.firstName} {invoice.member.lastName}</strong><small>{invoice.member.memberNumber}</small></td><td>{invoice.branch.name}</td><td>{date(invoice.dueAt)}</td><td>{money(invoice.totalMinor)}</td><td>{money(invoice.balanceMinor)}</td><td><InvoiceStatus status={invoice.effectiveStatus} /></td><td className="row-action"><button className="icon-button compact-icon" title="View invoice" aria-label={`View ${invoice.invoiceNumber}`} onClick={() => void openInvoice(invoice.id)}><Eye size={16} /></button></td></tr>)}
       </tbody></table></div>
+      {items.length > 0 && <ul className="billing-phone-list" aria-label="Invoices">
+        {items.map((invoice) => <li key={invoice.id}>
+          <div className="billing-card-heading">
+            <div><strong>{invoice.member.firstName} {invoice.member.lastName}</strong><small>{invoice.invoiceNumber} · {invoice.branch.name}</small></div>
+            <InvoiceStatus status={invoice.effectiveStatus} />
+          </div>
+          <dl className="billing-card-values">
+            <div><dt>Balance</dt><dd>{money(invoice.balanceMinor)}</dd></div>
+            <div><dt>Due</dt><dd>{date(invoice.dueAt)}</dd></div>
+            <div><dt>Total</dt><dd>{money(invoice.totalMinor)}</dd></div>
+          </dl>
+          <button className="secondary billing-card-action" aria-label={`View ${invoice.invoiceNumber}`} onClick={() => void openInvoice(invoice.id)}><Eye size={17} /> View invoice</button>
+        </li>)}
+      </ul>}
+      {(loading || !items.length) && <p className="empty-block" role="status">{loading ? "Loading invoices…" : "No invoices match these filters."}</p>}
       <div className="pagination"><span>Page {pagination.page} of {pagination.totalPages}</span><div><button className="icon-button" title="Previous page" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}><ChevronLeft size={17} /></button><button className="icon-button" title="Next page" disabled={page >= pagination.totalPages} onClick={() => setPage((value) => value + 1)}><ChevronRight size={17} /></button></div></div>
     </section>
     {selected && <InvoiceModal onUpiRecorded={async () => { onNotice("UPI payment recorded and receipt generated"); await openInvoice(selected.id); await load(); await loadSummary(); }} invoice={selected} money={money} canWrite={canWrite} canVoid={canVoid} canReverse={canReverse} onClose={() => setSelected(null)} onPay={recordPayment} onCreateLink={() => void createPaymentLink()} onReceipt={setReceipt} onVoid={() => setReasonAction({ kind: "void", id: selected.id })} onReverse={(id) => setReasonAction({ kind: "reverse", id })} />}

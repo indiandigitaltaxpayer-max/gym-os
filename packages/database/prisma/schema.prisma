@@ -527,12 +527,36 @@ model Member {
   notes             MemberNote[]
   qrCredential      MemberQrCredential?
   convertedFromLead Lead?
+  mobileAccount     MemberMobileAccount?
 
   @@unique([tenantId, memberNumber])
   @@unique([tenantId, id])
   @@index([tenantId, phone])
   @@index([tenantId, status])
   @@index([tenantId, homeBranchId, archivedAt])
+}
+
+model MemberMobileAccount {
+  memberId           String                @id
+  passwordHash       String?
+  activationHash     String?               @unique
+  activationEndsAt   DateTime?
+  loginWindowEndsAt  DateTime?
+  loginAttempts      Int                   @default(0)
+  member             Member                @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  sessions           MemberMobileSession[]
+}
+
+model MemberMobileSession {
+  id                String              @id @default(cuid())
+  memberId          String
+  accessHash        String              @unique
+  accessEndsAt      DateTime
+  refreshHash       String              @unique
+  refreshEndsAt     DateTime
+  account           MemberMobileAccount @relation(fields: [memberId], references: [memberId], onDelete: Cascade)
+
+  @@index([memberId])
 }
 
 model MemberCustomField {

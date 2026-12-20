@@ -8,6 +8,7 @@ import {
   ArrowUpRight,
   Bell,
   CalendarDays,
+  BriefcaseBusiness,
   CreditCard,
   ChartNoAxesCombined,
   FileSpreadsheet,
@@ -44,6 +45,7 @@ import { memberFormPayload, memberSaveError } from "../lib/member-fields";
 import { GymLogo } from "./gym-logo";
 import { accentTextColor } from "../lib/gym-branding";
 import { WhatsAppSettingsPanel } from "./whatsapp-settings-panel";
+import { canOpenWorkspaceView, readWorkspaceView, workspaceViewKeys, workspaceViews, type WorkspaceView } from "../lib/workspace-views";
 
 type Setup = { name: string; brandName: string | null; brandColor: string; brandTheme: string; brandLogoDataUrl: string | null; currency: string; branches: { id: string; name: string }[]; plans: { id: string; name: string; priceMinor: number }[] };
 type Stats = { activeMembers: number; checkInsToday: number; outstandingMinor: number | null; revenueThisMonthMinor: number | null; recentCheckIns: { id: string; checkedInAt: string; member: { firstName: string; lastName: string; memberNumber: string }; branch: { name: string } }[]; dueFollowUps: { id: string; dueAt: string; purpose: string; lead: { id: string; firstName: string; lastName: string; phone: string; stage: string } }[] };
@@ -52,10 +54,17 @@ type AuthUser = { userId: string; name: string; email: string; roles: string[]; 
 
 const money = (minor = 0) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(minor / 100);
 
+const workspaceIcons = {
+  work: BriefcaseBusiness, overview: LayoutDashboard, members: Users, memberships: CalendarDays,
+  billing: WalletCards, attendance: Activity, leads: Target, notifications: Bell, reports: ChartNoAxesCombined,
+  finance: WalletCards, staff: Users, imports: FileSpreadsheet, "member-fields": Settings, branding: Paintbrush,
+  subscription: CreditCard, "payment-settings": Settings, "whatsapp-settings": MessageCircle,
+};
+
 export function Dashboard() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [view, setView] = useState<"overview" | "members" | "memberships" | "billing" | "attendance" | "leads" | "notifications" | "reports" | "finance" | "staff" | "imports" | "branding" | "member-fields" | "subscription" | "payment-settings" | "whatsapp-settings">(() => { const requested = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("view") : null; return requested === "whatsapp-settings" ? "whatsapp-settings" : requested === "payment-settings" ? "payment-settings" : "overview"; });
+  const [view, setView] = useState<WorkspaceView>("overview");
   const [invitationToken] = useState(() => typeof window === "undefined" ? undefined : new URLSearchParams(window.location.search).get("invite") ?? undefined);
   const [setup, setSetup] = useState<Setup | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
@@ -67,7 +76,10 @@ export function Dashboard() {
 
   const authenticate = useCallback(async () => {
     try {
-      const response = await apiFetch("/auth/me");
+      let response = await apiFetch("/auth/me");
+      if (response.status === 401 && (await apiFetch("/auth/refresh", { method: "POST" }, false)).ok) {
+        response = await apiFetch("/auth/me");
+      }
       setUser(response.ok ? await response.json() : null);
     } catch { setUser(null); }
     finally { setAuthReady(true); }
@@ -86,6 +98,15 @@ export function Dashboard() {
   }, [user]);
 
   useEffect(() => { void authenticate(); }, [authenticate]);
+  useEffect(() => {
+    function syncView() {
+      setView(readWorkspaceView(new URLSearchParams(window.location.search).get("view")));
+      setNavOpen(false);
+    }
+    syncView();
+    window.addEventListener("popstate", syncView);
+    return () => window.removeEventListener("popstate", syncView);
+  }, []);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
     if (setup) document.title = `${setup.brandName?.trim() || setup.name} | Gym Growth OS`;
@@ -121,6 +142,16 @@ export function Dashboard() {
   const can = (permission: string) => user?.permissions.includes(permission) ?? false;
   const brandName = setup?.brandName?.trim() || setup?.name || "Gym Growth OS";
 
+  function navigate(next: WorkspaceView) {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("invite");
+    if (next === "overview") url.searchParams.delete("view");
+    else url.searchParams.set("view", next);
+    if (url.href !== window.location.href) window.history.pushState(null, "", url);
+    setView(next);
+    setNavOpen(false);
+  }
+
   async function logout() {
     await apiFetch("/auth/logout", { method: "POST" }, false);
     setUser(null); setSetup(null); setStats(null); setMembers([]);
@@ -129,28 +160,18 @@ export function Dashboard() {
   if (!authReady) return <div className="auth-loading">Opening secure workspace...</div>;
   if (!user) return <LoginScreen invitationToken={invitationToken} onAuthenticated={authenticate} />;
 
+  const visibleViews = workspaceViewKeys.filter((entry) => canOpenWorkspaceView(entry, user));
+
   return (
     <SubscriptionAccess onAccessRestored={() => void load()} owner={user.roles.includes("Owner")} logout={() => void logout()}><div className="shell gym-shell" data-gym-theme={setup?.brandTheme ?? "classic-red"} style={{ "--gym-brand-color": setup?.brandColor ?? "#D41514", "--theme-accent-ink": accentTextColor(setup?.brandColor ?? "#D41514") } as React.CSSProperties}>
       <aside className={`sidebar${navOpen ? " open" : ""}`}>
         <div className="brand"><GymLogo name={brandName} logo={setup?.brandLogoDataUrl} /><span>{brandName}</span></div>
         <div className="platform-brand">Gym Growth OS</div>
         <nav aria-label="Primary navigation">
-          <button className={view === "overview" ? "active" : ""} onClick={() => { setView("overview"); setNavOpen(false); }}><LayoutDashboard size={18} /> Overview</button>
-          <button className={view === "members" ? "active" : ""} onClick={() => { setView("members"); setNavOpen(false); }}><Users size={18} /> Members</button>
-          <button className={view === "memberships" ? "active" : ""} onClick={() => { setView("memberships"); setNavOpen(false); }}><CalendarDays size={18} /> Memberships</button>
-          {(can("payment.read") || can("payment.write")) && <button className={view === "billing" ? "active" : ""} onClick={() => { setView("billing"); setNavOpen(false); }}><WalletCards size={18} /> Billing</button>}
-          {can("attendance.read") && <button className={view === "attendance" ? "active" : ""} onClick={() => { setView("attendance"); setNavOpen(false); }}><Activity size={18} /> Attendance</button>}
-          {can("lead.read") && <button className={view === "leads" ? "active" : ""} onClick={() => { setView("leads"); setNavOpen(false); }}><Target size={18} /> Leads</button>}
-          {can("notification.read") && <button className={view === "notifications" ? "active" : ""} onClick={() => { setView("notifications"); setNavOpen(false); }}><Bell size={18} /> Notifications</button>}
-          {(can("report.operations.read") || can("report.finance.read")) && <button className={view === "reports" ? "active" : ""} onClick={() => { setView("reports"); setNavOpen(false); }}><ChartNoAxesCombined size={18} /> Reports</button>}
-          {can("finance.read") && <button className={view === "finance" ? "active" : ""} onClick={() => { setView("finance"); setNavOpen(false); }}><WalletCards size={18} /> Finance</button>}
-          {(can("staff.manage") || can("staff.manage.limited")) && <button className={view === "staff" ? "active" : ""} onClick={() => { setView("staff"); setNavOpen(false); }}><UserRoundPlus size={18} /> Staff</button>}
-          {user.roles.includes("Owner") && <button className={view === "imports" ? "active" : ""} onClick={() => { setView("imports"); setNavOpen(false); }}><FileSpreadsheet size={18} /> Import data</button>}
-          {user.roles.includes("Owner") && <button className={view === "member-fields" ? "active" : ""} onClick={() => { setView("member-fields"); setNavOpen(false); }}><Settings size={18} /> Member form</button>}
-          {user.roles.includes("Owner") && <button className={view === "branding" ? "active" : ""} onClick={() => { setView("branding"); setNavOpen(false); }}><Paintbrush size={18} /> Gym branding</button>}
-          {user.roles.includes("Owner") && <button className={view === "subscription" ? "active" : ""} onClick={() => { setView("subscription"); setNavOpen(false); }}><CreditCard size={18} /> Subscription</button>}
-          {user.roles.includes("Owner") && <button className={view === "payment-settings" ? "active" : ""} onClick={() => { setView("payment-settings"); setNavOpen(false); }}><Settings size={18} /> Payment settings</button>}
-          {user.roles.includes("Owner") && <button className={view === "whatsapp-settings" ? "active" : ""} onClick={() => { setView("whatsapp-settings"); setNavOpen(false); }}><MessageCircle size={18} /> WhatsApp settings</button>}
+          {visibleViews.map((entry) => {
+            const Icon = workspaceIcons[entry];
+            return <button key={entry} className={view === entry ? "active" : ""} aria-current={view === entry ? "page" : undefined} onClick={() => navigate(entry)}><Icon size={18} /> {workspaceViews[entry].label}</button>;
+          })}
         </nav>
         <button className="settings" onClick={() => void logout()}><LogOut size={18} /> Sign out</button>
       </aside>
@@ -166,7 +187,10 @@ export function Dashboard() {
         {notice && <button className="notice" onClick={() => setNotice("")}>{notice}<X size={15} /></button>}
 
         {view === "overview" && user.roles.includes("Owner") && <SubscriptionPanel trialOnly />}
-        {view === "member-fields" && user.roles.includes("Owner") ? <MemberFieldsPanel /> : view === "whatsapp-settings" && user.roles.includes("Owner") ? <WhatsAppSettingsPanel /> : view === "payment-settings" && user.roles.includes("Owner") ? <PaymentSettingsPanel /> : view === "subscription" && user.roles.includes("Owner") ? <SubscriptionPanel /> : view === "overview" ? <>
+        {!canOpenWorkspaceView(view, user) ? <section className="workspace workspace-launcher"><h2>Page unavailable</h2><p>Your current role does not have access to {workspaceViews[view].label}.</p><button className="secondary" onClick={() => navigate("work")}>Open Work</button></section> : view === "work" ? <section className="workspace workspace-launcher"><h2>Work</h2><div className="workspace-launcher-links">{visibleViews.filter((entry) => entry !== "work").map((entry) => {
+          const Icon = workspaceIcons[entry];
+          return <button key={entry} className="secondary" onClick={() => navigate(entry)}><Icon size={18} /> {workspaceViews[entry].label}</button>;
+        })}</div></section> : view === "member-fields" ? <MemberFieldsPanel /> : view === "whatsapp-settings" ? <WhatsAppSettingsPanel /> : view === "payment-settings" ? <PaymentSettingsPanel /> : view === "subscription" ? <SubscriptionPanel /> : view === "overview" ? <>
         <section className="overview-hero" aria-label="Workspace overview">
           <div className="overview-hero-content"><span className="eyebrow">YOUR GYM, IN MOTION</span><h2>Make every day count.</h2><p>A clear view of your people, your floor, and what needs your attention.</p></div>
           <span className="overview-hero-index">01 / OPERATIONS</span>
@@ -195,7 +219,7 @@ export function Dashboard() {
                     <td>{membership?.plan.name ?? "No plan"}</td>
                     <td><span className={`status ${member.status.toLowerCase()}`}>{member.status.toLowerCase()}</span></td>
                     <td>{membership ? new Date(membership.endsAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "-"}</td>
-                    <td className="row-action">{member.status === "ACTIVE" ? can("checkin.create") && <button className="secondary compact" onClick={() => void checkIn(member)}>Check in</button> : can("membership.sell") && <button className="secondary compact" onClick={() => setView("members")}>Manage</button>}</td>
+                    <td className="row-action">{member.status === "ACTIVE" ? can("checkin.create") && <button className="secondary compact" onClick={() => void checkIn(member)}>Check in</button> : can("membership.sell") && <button className="secondary compact" onClick={() => navigate("members")}>Manage</button>}</td>
                   </tr>;
                 })}
                 {!filtered.length && <tr><td className="empty" colSpan={6}>No members yet. Add the first member to begin.</td></tr>}
@@ -211,8 +235,8 @@ export function Dashboard() {
             {!stats?.recentCheckIns.length && <p className="empty-block">Today’s check-ins will appear here.</p>}
           </div>
         </section>
-        {can("lead.read") && <section className="recent due-followups"><div className="section-heading"><div><span className="eyebrow">MY CRM TASKS</span><h2>Due follow-ups</h2></div><button className="secondary compact" onClick={() => setView("leads")}>Open leads</button></div><div className="checkin-list">{stats?.dueFollowUps.map((item) => <div className="checkin" key={item.id}><span className="avatar"><Target size={15} /></span><div><strong>{item.lead.firstName} {item.lead.lastName}</strong><small>{item.purpose} · {item.lead.phone}</small></div><time className={new Date(item.dueAt) < new Date() ? "overdue-text" : ""}>{new Date(item.dueAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time></div>)}{!stats?.dueFollowUps.length && <p className="empty-block">No follow-ups are due today.</p>}</div></section>}
-        </> : view === "members" ? <MemberPanel canRecordPayments={can("payment.write")} branches={setup?.branches ?? []} canWrite={can("member.write")} canSell={can("membership.sell")} canManageMemberships={user.roles.some((role) => role === "Owner" || role === "Manager")} canReadBilling={can("payment.read")} onNotice={setNotice} /> : view === "memberships" ? <MembershipPanel canConfigure={can("gym.configure")} onNotice={setNotice} /> : view === "billing" ? <BillingPanel branches={setup?.branches ?? []} currency={setup?.currency ?? "INR"} canWrite={can("payment.write")} canViewSummary={can("finance.read")} canVoid={user.roles.includes("Owner")} canReverse={user.roles.some((role) => role === "Owner" || role === "Accountant")} onNotice={setNotice} /> : view === "attendance" ? <AttendancePanel branches={setup?.branches ?? []} brandName={brandName} brandLogo={setup?.brandLogoDataUrl} onNotice={setNotice} onAttendanceChanged={load} /> : view === "leads" ? <LeadsPanel currentUserId={user.userId} onNotice={setNotice} onLeadsChanged={load} /> : view === "notifications" ? <NotificationsPanel branches={setup?.branches ?? []} onNotice={setNotice} /> : view === "reports" ? <ReportsPanel branches={setup?.branches ?? []} currency={setup?.currency ?? "INR"} canOperations={can("report.operations.read")} canFinance={can("report.finance.read")} onNotice={setNotice} /> : view === "finance" ? <FinancePanel branches={setup?.branches ?? []} currency={setup?.currency ?? "INR"} canManage={can("expense.manage")} onNotice={setNotice} /> : view === "imports" ? <ImportsPanel onNotice={setNotice} /> : view === "branding" && setup ? <BrandingPanel initialName={brandName} initialColor={setup.brandColor} initialTheme={setup.brandTheme} initialLogo={setup.brandLogoDataUrl} onUpdated={(branding) => setSetup({ ...setup, ...branding })} /> : <StaffPanel currentUserId={user.userId} onNotice={setNotice} />}
+        {can("lead.read") && <section className="recent due-followups"><div className="section-heading"><div><span className="eyebrow">MY CRM TASKS</span><h2>Due follow-ups</h2></div><button className="secondary compact" onClick={() => navigate("leads")}>Open leads</button></div><div className="checkin-list">{stats?.dueFollowUps.map((item) => <div className="checkin" key={item.id}><span className="avatar"><Target size={15} /></span><div><strong>{item.lead.firstName} {item.lead.lastName}</strong><small>{item.purpose} · {item.lead.phone}</small></div><time className={new Date(item.dueAt) < new Date() ? "overdue-text" : ""}>{new Date(item.dueAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time></div>)}{!stats?.dueFollowUps.length && <p className="empty-block">No follow-ups are due today.</p>}</div></section>}
+        </> : view === "members" ? <MemberPanel canRecordPayments={can("payment.write")} branches={setup?.branches ?? []} canWrite={can("member.write")} canSell={can("membership.sell")} canManageMemberships={user.roles.some((role) => role === "Owner" || role === "Manager")} canReadBilling={can("payment.read")} onNotice={setNotice} /> : view === "memberships" ? <MembershipPanel canConfigure={can("gym.configure")} onNotice={setNotice} /> : view === "billing" ? <BillingPanel branches={setup?.branches ?? []} currency={setup?.currency ?? "INR"} canWrite={can("payment.write")} canViewSummary={can("finance.read")} canVoid={user.roles.includes("Owner")} canReverse={user.roles.some((role) => role === "Owner" || role === "Accountant")} onNotice={setNotice} /> : view === "attendance" ? <AttendancePanel branches={setup?.branches ?? []} brandName={brandName} brandLogo={setup?.brandLogoDataUrl} onNotice={setNotice} onAttendanceChanged={load} /> : view === "leads" ? <LeadsPanel currentUserId={user.userId} onNotice={setNotice} onLeadsChanged={load} /> : view === "notifications" ? <NotificationsPanel branches={setup?.branches ?? []} onNotice={setNotice} /> : view === "reports" ? <ReportsPanel branches={setup?.branches ?? []} currency={setup?.currency ?? "INR"} canOperations={can("report.operations.read")} canFinance={can("report.finance.read")} onNotice={setNotice} /> : view === "finance" ? <FinancePanel branches={setup?.branches ?? []} currency={setup?.currency ?? "INR"} canManage={can("expense.manage")} onNotice={setNotice} /> : view === "imports" ? <ImportsPanel onNotice={setNotice} /> : view === "branding" && setup ? <BrandingPanel initialName={brandName} initialColor={setup.brandColor} initialTheme={setup.brandTheme} initialLogo={setup.brandLogoDataUrl} onUpdated={(branding) => setSetup({ ...setup, ...branding })} /> : view === "staff" ? <StaffPanel currentUserId={user.userId} onNotice={setNotice} /> : null}
       </main>
 
       {open && <MemberForm branches={setup?.branches ?? []} onClose={() => setOpen(false)} onSave={addMember} />}

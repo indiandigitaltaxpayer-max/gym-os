@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "Gym Growth OS",
+    "slug": "gym-growth-os",
+    "version": "0.1.0",
+    "icon": "../web/public/branding/gos-app-icon-1024.png",
+    "platforms": ["android", "ios"],
+    "userInterfaceStyle": "dark",
+    "ios": { "bundleIdentifier": "com.gymgrowthos.mobile" },
+    "android": { "package": "com.gymgrowthos.mobile" },
+    "plugins": ["expo-secure-store"]
+  }
+}

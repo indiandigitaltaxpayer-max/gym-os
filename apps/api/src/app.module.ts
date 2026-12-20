@@ -21,9 +21,10 @@ import { PlatformAuthGuard } from "./platform/platform-auth.guard";
 import { PaymentsModule } from "./payments/payments.module";
 import { ImportsModule } from "./imports/imports.module";
 import { ExpensesModule } from "./expenses/expenses.module";
+import { MemberMobileModule } from "./member-mobile/member-mobile.module";
 
 @Module({
-  imports: [SubscriptionsModule, AuthModule, PlatformModule, StaffModule, SetupModule, MembersModule, BillingModule, PaymentsModule, ImportsModule, ExpensesModule, MembershipsModule, AttendanceModule, LeadsModule, NotificationsModule, ReportsModule, OperationsModule],
+  imports: [SubscriptionsModule, AuthModule, PlatformModule, StaffModule, SetupModule, MembersModule, MemberMobileModule, BillingModule, PaymentsModule, ImportsModule, ExpensesModule, MembershipsModule, AttendanceModule, LeadsModule, NotificationsModule, ReportsModule, OperationsModule],
   controllers: [AppController],
   providers: [
     PrismaService,

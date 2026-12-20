@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Req } from "@nestjs/common";
+import { Body, Controller, Get, Header, Param, Patch, Post, Query, Req } from "@nestjs/common";
 import { Permission } from "@gym/database";
 import type { Request } from "express";
 import { CurrentUser } from "../auth/current-user.decorator";
@@ -39,6 +39,13 @@ export class MembersController {
   @RequirePermissions(Permission.MEMBER_WRITE)
   addNote(@CurrentUser() principal: AuthPrincipal, @Param("memberId") memberId: string, @Body() dto: AddMemberNoteDto, @Req() request: Request) {
     return this.service.addNote(principal, memberId, dto, request.ip);
+  }
+
+  @Post(":memberId/app-invitation")
+  @RequirePermissions(Permission.MEMBER_WRITE)
+  @Header("Cache-Control", "no-store")
+  inviteToApp(@CurrentUser() principal: AuthPrincipal, @Param("memberId") memberId: string, @Req() request: Request) {
+    return this.service.inviteToApp(principal, memberId, request.ip);
   }
 
   @Post(":memberId/archive")

@@ -253,6 +253,30 @@ fieldset legend { padding: 0 5px; color: #4d5851; font-size: 12px; font-weight: 
 .billing-filters { min-height: 64px; padding: 12px 20px; display: grid; grid-template-columns: minmax(240px, 1fr) 180px 180px; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); }
 .billing-filters .search { min-width: 0; width: 100%; }
 .billing-filters > select { min-width: 0; width: 100%; height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 5px; color: var(--ink); background: #fff; }
+.billing-phone-list { display: none; }
+.workspace-launcher { margin-top: 24px; padding: 20px; }
+.workspace-launcher-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin-top: 16px; }
+.workspace-launcher-links .secondary { min-height: 44px; justify-content: flex-start; text-align: left; }
+@media screen and (max-width: 680px) {
+  .billing-workspace .billing-table { display: none; }
+  .billing-workspace .billing-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .billing-workspace .billing-summary article { min-height: 72px; padding: 11px; overflow-wrap: anywhere; }
+  .billing-workspace .billing-summary strong { margin-top: 4px; font-size: 17px; }
+  .billing-phone-list { display: grid; list-style: none; padding: 12px; margin: 0; gap: 10px; }
+  .billing-phone-list li { border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow-wrap: anywhere; }
+  .billing-card-heading { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 6px 10px; justify-content: space-between; }
+  .billing-card-heading strong, .billing-card-heading small { display: block; }
+  .billing-card-heading small, .billing-card-values dt { color: var(--muted); }
+  .billing-card-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 8px; margin: 12px 0; }
+  .billing-card-values dt { font-size: 11px; }
+  .billing-card-values dd { margin: 3px 0 0; font-size: 13px; font-weight: 700; }
+  .billing-card-action { min-height: 44px; width: 100%; justify-content: center; }
+  .billing-workspace .billing-filters input, .billing-workspace .billing-filters select { min-height: 44px; font-size: 16px; }
+  .billing-workspace .pagination .icon-button { width: 44px; height: 44px; }
+}
+@media screen and (min-width: 360px) and (max-width: 680px) {
+  .billing-workspace .billing-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .billing-modal { width: min(880px, 100%); max-height: calc(100vh - 40px); overflow-y: auto; }
 .billing-document { padding: 24px; }
 .document-heading { display: flex; justify-content: space-between; gap: 32px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
@@ -312,6 +336,12 @@ fieldset legend { padding: 0 5px; color: #4d5851; font-size: 12px; font-weight: 
 .profile-field strong { font-size: 13px; line-height: 1.45; }
 .profile-section { padding-top: 24px; }
 .profile-section h3 { margin: 0 0 12px; font-family: Manrope, "Segoe UI", Arial, sans-serif; font-size: 15px; }
+.member-app-access { padding-top: 0; }
+.member-app-access p { margin: 8px 0; }
+.member-app-access button { min-height: 44px; }
+.member-app-invitation { margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 7px; overflow-wrap: anywhere; }
+.member-app-invitation label { display: grid; gap: 5px; }
+.member-app-invitation input { width: 100%; min-width: 0; min-height: 44px; font-size: 16px; }
 .profile-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .membership-actions { display: flex; align-items: center; justify-content: flex-end; gap: 7px; }
 .nested-modal { z-index: 12; }
