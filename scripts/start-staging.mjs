@@ -29,7 +29,7 @@ if (process.env.STAGING_DEMO_ENABLED === "true") {
 }
 if (process.argv.includes("--check")) { console.log("Staging configuration validated; no commands executed."); process.exit(0); }
 for (const args of commands) {
-  const result = spawnSync("pnpm", args, { stdio: "inherit", env: process.env, shell: process.platform === "win32" });
+  const result = spawnSync("corepack", ["pnpm", ...args], { stdio: "inherit", env: process.env, shell: process.platform === "win32" });
   if (result.error) throw new Error("Could not start a staging setup command");
   if (result.status !== 0) process.exit(result.status ?? 1);
   if (args.at(-1) === "demo:refresh") {

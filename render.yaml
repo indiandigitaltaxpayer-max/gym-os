@@ -13,7 +13,7 @@ projects:
             plan: free
             autoDeployTrigger: "off"
             branch: codex/meta-review-staging
-            buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @gym/database generate && pnpm --filter @gym/database build && pnpm --filter @gym/api build
+            buildCommand: corepack pnpm install --frozen-lockfile && corepack pnpm --filter @gym/database generate && corepack pnpm --filter @gym/database build && corepack pnpm --filter @gym/api build
             startCommand: node scripts/start-staging.mjs
             healthCheckPath: /v1/health
             envVars:
@@ -62,8 +62,8 @@ projects:
             autoDeployTrigger: "off"
             branch: codex/meta-review-staging
             # The web build needs Prisma generation for workspace install hooks, but no database access.
-            buildCommand: corepack enable && DATABASE_URL=postgresql://unused:unused@localhost:5432/unused pnpm install --frozen-lockfile && DATABASE_URL=postgresql://unused:unused@localhost:5432/unused pnpm --filter @gym/database generate && pnpm --filter @gym/web build
-            startCommand: pnpm --filter @gym/web start
+            buildCommand: DATABASE_URL=postgresql://unused:unused@localhost:5432/unused corepack pnpm install --frozen-lockfile && DATABASE_URL=postgresql://unused:unused@localhost:5432/unused corepack pnpm --filter @gym/database generate && corepack pnpm --filter @gym/web build
+            startCommand: corepack pnpm --filter @gym/web start
             envVars:
               - key: NODE_ENV
                 value: production
