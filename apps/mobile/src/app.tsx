@@ -1,28 +1,19 @@
 import * as WebBrowser from "expo-web-browser";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ActivityIndicator, ImageBackground, KeyboardAvoidingView, Platform, Pressable, ScrollView,
-  StatusBar, StyleSheet, Text, TextInput, View, type TextInputProps,
+  StatusBar, StyleSheet, Text, TextInput, View, type ScrollViewInstance, type TextInputProps,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { activateMember, signInMember, workspaceOrigin } from "./member-api";
+import { GymPass, MemberHome, VisitHistory } from "./member-screens";
+import { Action, palette } from "./mobile-ui";
 import { useMemberSession } from "./use-member-session";
 
 const origin = workspaceOrigin();
 const gymPhoto = require("../../web/public/images/gym-floor.jpg");
-const palette = {
-  background: "#141516", panel: "#212225", amber: "#F7C565", amberInk: "#231902",
-  text: "#F6F3EB", muted: "#BEBAB1", border: "#3B3C40", issue: "#FFC6AA",
-};
-
-function Action({ label, onPress, disabled = false, secondary = false }: {
-  label: string; onPress: () => void; disabled?: boolean; secondary?: boolean;
-}) {
-  return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-    style={({ pressed }) => [styles.action, secondary && styles.secondaryAction, pressed && styles.pressed, disabled && styles.disabled]}>
-    <Text style={[styles.actionLabel, secondary && styles.secondaryLabel]}>{label}</Text>
-  </Pressable>;
-}
+const memberTabs = { home: "Home", pass: "Pass", activity: "Activity", account: "Account" } as const;
+type MemberView = keyof typeof memberTabs;
 
 function Field({ label, ...input }: TextInputProps & { label: string }) {
   return <View style={styles.field}>
@@ -34,6 +25,8 @@ function Field({ label, ...input }: TextInputProps & { label: string }) {
 function MobileWorkspace() {
   const session = useMemberSession(origin);
   const [area, setArea] = useState<"member" | "work">("member");
+  const [memberView, setMemberView] = useState<MemberView>("home");
+  const scroll = useRef<ScrollViewInstance>(null);
   const [mode, setMode] = useState<"login" | "activate">("login");
   const [workspace, setWorkspace] = useState("");
   const [number, setNumber] = useState("");
@@ -54,7 +47,7 @@ function MobileWorkspace() {
     const server = origin;
     await session.start(
       () => mode === "activate" ? activateMember(server, code.trim().toLowerCase(), password) : signInMember(server, workspace.trim(), number.trim(), password),
-      () => { setPassword(""); setCode(""); setMode("login"); },
+      () => { setPassword(""); setCode(""); setMode("login"); setMemberView("home"); },
     );
   }
 
@@ -79,11 +72,18 @@ function MobileWorkspace() {
   const activation = mode === "activate";
   const valid = activation ? /^[0-9a-f]{64}$/i.test(code.trim()) && password.length >= 12 : !!(workspace.trim() && number.trim() && password);
   const accent = member && /^#[0-9a-f]{6}$/i.test(member.gym.color) ? member.gym.color : palette.amber;
+  const memberArea = area === "member" && member;
+  const title = area === "work" ? "Your workspace" : member ? `Hi, ${member.firstName}` : activation ? "Activate account" : "Member sign-in";
+
+  function showMemberView(view: MemberView) {
+    setMemberView(view);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }
 
   return <SafeAreaView style={styles.safe}>
     <StatusBar barStyle="light-content" />
     <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.brand}>
           <View style={styles.mark} importantForAccessibility="no">
             <View style={[styles.bar, { height: 10 }]} /><View style={[styles.bar, { height: 16 }]} /><View style={[styles.bar, { height: 22 }]} />
@@ -91,28 +91,39 @@ function MobileWorkspace() {
           <Text style={styles.brandName}>Gym Growth OS</Text>
         </View>
         <View style={styles.tabs}>
-          {(["member", "work"] as const).map((value) => <Pressable key={value} accessibilityRole="tab" accessibilityState={{ selected: value === area }} onPress={() => setArea(value)}
+          {(["member", "work"] as const).map((value) => <Pressable key={value} accessibilityRole="tab" accessibilityState={{ selected: value === area }} onPress={() => { setArea(value); scroll.current?.scrollTo({ y: 0, animated: false }); }}
             style={[styles.tab, value === area && styles.selectedTab]}>
             <Text style={[styles.tabLabel, value === area && styles.selectedTabLabel]}>{value === "member" ? "Member" : "Work"}</Text>
           </Pressable>)}
         </View>
-        <ImageBackground source={gymPhoto} style={styles.hero} imageStyle={styles.heroPhoto}>
+        {memberArea && <View style={styles.memberTabs}>
+          {(Object.keys(memberTabs) as MemberView[]).map((view) => <Pressable key={view} accessibilityRole="tab" accessibilityState={{ selected: memberView === view }}
+            onPress={() => showMemberView(view)} style={[styles.memberTab, memberView === view && styles.activeMemberTab]}>
+            <Text style={[styles.memberTabLabel, memberView === view && styles.activeMemberTabLabel]}>{memberTabs[view]}</Text>
+          </Pressable>)}
+        </View>}
+        {memberArea && memberView !== "home" ? <Text accessibilityRole="header" style={styles.sectionTitle}>{memberView === "pass" ? "Gym pass" : memberTabs[memberView]}</Text> : <ImageBackground source={gymPhoto} style={styles.hero} imageStyle={styles.heroPhoto}>
           <View style={styles.heroShade}>
             <Text style={styles.kicker}>{area === "work" ? "Staff and gym owners" : member?.gym.name ?? "Member access"}</Text>
-            <Text accessibilityRole="header" style={styles.title}>{area === "work" ? "Your workspace" : member ? `Hi, ${member.firstName}` : activation ? "Activate account" : "Member sign-in"}</Text>
+            <Text accessibilityRole="header" style={styles.title}>{title}</Text>
           </View>
-        </ImageBackground>
+        </ImageBackground>}
         {!origin && <Text accessibilityRole="alert" style={styles.issue}>Gym Growth OS is unavailable. Set the workspace URL for this build.</Text>}
         {area === "work" ? <View style={styles.panel}>
           <Text style={styles.body}>Use your existing Gym Growth OS staff or owner account. Work shows the pages available to your role.</Text>
           <Action label={opening ? "Opening workspace…" : "Open workspace"} disabled={!origin || opening} onPress={() => void openWork()} />
           {!!workError && <Text accessibilityRole="alert" style={styles.issue}>{workError}</Text>}
-        </View> : member ? <View style={styles.panel}>
-          <View style={[styles.accountMarker, { backgroundColor: accent }]} importantForAccessibility="no" />
-          <Text style={styles.accountName}>{member.firstName} {member.lastName}</Text>
-          <Text style={styles.body}>{member.branchName} · {member.memberNumber}</Text>
-          <Action label="Sign out" secondary disabled={session.busy} onPress={() => void session.signOut()} />
-        </View> : <View style={styles.panel}>
+        </View> : member ? (
+          memberView === "home" ? <MemberHome member={member} request={session.requestMember} showPass={() => showMemberView("pass")} />
+          : memberView === "pass" ? <GymPass request={session.requestMember} />
+          : memberView === "activity" ? <VisitHistory request={session.requestMember} />
+          : <View style={styles.panel}>
+            <View style={[styles.accountMarker, { backgroundColor: accent }]} importantForAccessibility="no" />
+            <Text style={styles.accountName}>{member.firstName} {member.lastName}</Text>
+            <Text style={styles.body}>{member.branchName} · {member.memberNumber}</Text>
+            <Action label="Sign out" secondary disabled={session.busy} onPress={() => void session.signOut()} />
+          </View>
+        ) : <View style={styles.panel}>
           {activation ? <>
             <Text style={styles.body}>Ask your gym for a one-time code to activate or reset your password.</Text>
             <Field label="Activation code" value={code} onChangeText={setCode} autoCapitalize="none" autoCorrect={false} maxLength={72} />
@@ -149,6 +160,12 @@ const styles = StyleSheet.create({
   selectedTab: { backgroundColor: palette.amber },
   tabLabel: { color: palette.muted, fontSize: 14, fontWeight: "700" },
   selectedTabLabel: { color: palette.amberInk },
+  memberTabs: { flexDirection: "row", flexWrap: "wrap", gap: 4, borderBottomWidth: 1, borderBottomColor: palette.border },
+  memberTab: { flexGrow: 1, minWidth: 58, minHeight: 44, paddingHorizontal: 6, paddingVertical: 4, alignItems: "center", justifyContent: "center", borderBottomWidth: 2, borderBottomColor: "transparent" },
+  activeMemberTab: { borderBottomColor: palette.amber },
+  memberTabLabel: { color: palette.muted, fontSize: 13, fontWeight: "700" },
+  activeMemberTabLabel: { color: palette.amber },
+  sectionTitle: { color: palette.text, fontSize: 29, fontWeight: "900", letterSpacing: -0.7 },
   hero: { minHeight: 154, justifyContent: "flex-end", borderRadius: 14, overflow: "hidden", backgroundColor: palette.panel },
   heroPhoto: { opacity: 0.55 },
   heroShade: { backgroundColor: "rgba(14, 13, 12, 0.72)", paddingHorizontal: 17, paddingVertical: 13 },
@@ -159,12 +176,6 @@ const styles = StyleSheet.create({
   label: { color: palette.text, fontSize: 13, fontWeight: "700" },
   input: { borderWidth: 1, borderColor: palette.border, borderRadius: 9, backgroundColor: palette.background, color: palette.text, paddingHorizontal: 12, paddingVertical: 9, minHeight: 46, fontSize: 16 },
   body: { color: palette.muted, fontSize: 14, lineHeight: 21 },
-  action: { backgroundColor: palette.amber, borderWidth: 1, borderColor: palette.amber, minHeight: 46, borderRadius: 10, alignItems: "center", justifyContent: "center", paddingHorizontal: 10, paddingVertical: 7 },
-  secondaryAction: { backgroundColor: palette.panel, borderColor: palette.border },
-  actionLabel: { color: palette.amberInk, fontSize: 14, fontWeight: "800", textAlign: "center" },
-  secondaryLabel: { color: palette.text },
-  pressed: { opacity: 0.8 },
-  disabled: { opacity: 0.5 },
   accountName: { color: palette.text, fontSize: 20, fontWeight: "800" },
   accountMarker: { width: 24, height: 4, borderRadius: 2 },
   issue: { color: palette.issue, fontSize: 14, lineHeight: 20 },

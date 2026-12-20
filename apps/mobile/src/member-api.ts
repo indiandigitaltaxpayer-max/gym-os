@@ -12,6 +12,18 @@ export type MemberSession = {
   refreshToken: string;
 };
 
+export type MemberHomeData = {
+  membership: { planName: string; status: "PENDING" | "ACTIVE" | "FROZEN" | "EXPIRED" | "CANCELLED"; endsAt: string } | null;
+  gymPassAvailable: boolean;
+  outstandingMinor: number;
+  currency: string;
+  timezone: string;
+};
+export type MemberGymPass = { qrDataUrl: string; validForMs: number };
+export type MemberVisit = { id: string; checkedInAt: string; source: string; branch: { name: string; timezone: string } };
+export type MemberVisitPage = { items: MemberVisit[]; nextCursor: string | null };
+export type AuthorizedMemberRequest = <T>(request: (origin: string, accessToken: string) => Promise<T>) => Promise<T>;
+
 export class MemberRequestError extends Error {
   constructor(readonly status: number, message: string) {
     super(message);
@@ -31,21 +43,27 @@ export function workspaceOrigin() {
   }
 }
 
-async function memberRequest<T>(origin: string, path: string, options?: { data?: object; accessToken?: string }): Promise<T> {
+async function memberRequest<T>(origin: string, path: string, options?: { data?: object; accessToken?: string; timeoutMs?: number }): Promise<T> {
   const headers = new Headers({ Accept: "application/json" });
   if (options?.data) headers.set("Content-Type", "application/json");
   if (options?.accessToken) headers.set("Authorization", `Bearer ${options.accessToken}`);
-  const response = await fetch(`${origin}/v1/member${path}`, {
-    headers, method: options?.data ? "POST" : "GET",
-    body: options?.data ? JSON.stringify(options.data) : undefined,
-    credentials: "omit",
-  });
-  if (!response.ok) {
-    const payload = await response.json().catch(() => null) as { message?: string | string[] } | null;
-    const message = Array.isArray(payload?.message) ? payload.message.join(". ") : payload?.message;
-    throw new MemberRequestError(response.status, message || "Gym Growth OS could not complete this request.");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options?.timeoutMs ?? 45_000);
+  try {
+    const response = await fetch(`${origin}/v1/member${path}`, {
+      headers, method: options?.data ? "POST" : "GET",
+      body: options?.data ? JSON.stringify(options.data) : undefined,
+      credentials: "omit", signal: controller.signal,
+    });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null) as { message?: string | string[] } | null;
+      const message = Array.isArray(payload?.message) ? payload.message.join(". ") : payload?.message;
+      throw new MemberRequestError(response.status, message || "Gym Growth OS could not complete this request.");
+    }
+    return response.status === 204 ? undefined as T : await response.json() as T;
+  } finally {
+    clearTimeout(timer);
   }
-  return response.status === 204 ? undefined as T : response.json() as Promise<T>;
 }
 
 export const activateMember = (origin: string, activationCode: string, password: string) =>
@@ -58,3 +76,9 @@ export const revokeMember = (origin: string, refreshToken: string) =>
   memberRequest<void>(origin, "/auth/logout", { data: { refreshToken } });
 export const readMember = (origin: string, accessToken: string) =>
   memberRequest<MemberProfile>(origin, "/me", { accessToken });
+export const readMemberHome = (origin: string, accessToken: string) =>
+  memberRequest<MemberHomeData>(origin, "/home", { accessToken });
+export const createMemberGymPass = (origin: string, accessToken: string) =>
+  memberRequest<MemberGymPass>(origin, "/gym-pass", { accessToken, data: {}, timeoutMs: 15_000 });
+export const readMemberVisits = (origin: string, accessToken: string, before?: string) =>
+  memberRequest<MemberVisitPage>(origin, before ? `/visits?before=${encodeURIComponent(before)}` : "/visits", { accessToken });

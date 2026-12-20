@@ -554,6 +554,8 @@ model MemberMobileSession {
   accessEndsAt      DateTime
   refreshHash       String              @unique
   refreshEndsAt     DateTime
+  passHash          String?             @unique
+  passEndsAt        DateTime?
   account           MemberMobileAccount @relation(fields: [memberId], references: [memberId], onDelete: Cascade)
 
   @@index([memberId])

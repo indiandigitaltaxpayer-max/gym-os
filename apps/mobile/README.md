@@ -20,6 +20,13 @@ Staging web origin: [Gym Growth OS staging](https://gym-growth-os-web-staging-eo
 
 On each phone, open **Member**, activate a synthetic member, sign out, and sign back in. Close and reopen the app to check that the session is restored. In **Work**, sign in as front desk and open **Attendance** and **Reports** from the page list. Sign out in the browser view, sign in as gym owner, and check **Staff** or **Gym branding**. Reopen Work to confirm the correct workspace and role. Use one synthetic member per tester so a reset on one phone leaves the other tester’s session available.
 
+### Phase 3 member visit test
+
+1. Use a different synthetic member with an active membership for each phone, or test on separate days. Attendance has a two-hour duplicate window per member. In **Member → Home**, compare the plan, status, end date, home branch, and outstanding dues with the staff workspace.
+2. Tap **Show gym pass**. On a second device signed in as Front desk, open **Work → Open workspace → Attendance**, select **Demo Central**, then choose **Scan member QR → Start camera**. Hold the member phone's QR in front of the scanner until the desk view confirms the check-in.
+3. On the member phone, open **Activity** and confirm the latest visit shows **Demo Central**, the correct time, and **QR check-in**. Use **Refresh visits** if Activity was already open.
+4. Try scanning again during the duplicate window. Verify that Attendance reports the existing visit and Activity still shows one new visit. Wait for the displayed pass to refresh and try the old code. Use a separate synthetic member with a frozen or expired membership to check that Home blocks pass issuance. Front desk can use **Find a member → Check in** to assist when the member phone has poor connectivity.
+
 ## Activate a member
 
 1. In the existing web workspace, open **Members** and select the person’s profile.

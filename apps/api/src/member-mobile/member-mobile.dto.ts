@@ -1,4 +1,4 @@
-import { IsString, Matches, MaxLength, MinLength } from "class-validator";
+import { IsOptional, IsString, Matches, MaxLength, MinLength } from "class-validator";
 import { mobileTokenPattern } from "./member-mobile.tokens";
 
 export class MemberLoginDto {
@@ -14,4 +14,8 @@ export class MemberActivationDto {
 
 export class MemberRefreshDto {
   @IsString() @Matches(mobileTokenPattern) refreshToken!: string;
+}
+
+export class MemberVisitsQueryDto {
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(100) before?: string;
 }

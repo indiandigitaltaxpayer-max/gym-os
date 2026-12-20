@@ -3,9 +3,11 @@ import { AuditAction, CheckInSource, MemberStatus, MembershipStatus, Prisma, Rol
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import type { AuthPrincipal } from "../auth/auth.types";
 import { PrismaService } from "../common/prisma.service";
+import { gymPassPrefix, mobileTokenHash, mobileTokenPattern } from "../member-mobile/member-mobile.tokens";
 import { AttendanceMemberSearchQueryDto, AttendanceSummaryQueryDto, ListAttendanceQueryDto, ManualCheckInDto, QrCheckInDto } from "./attendance.dto";
 
 const DUPLICATE_WINDOW_MS = 2 * 60 * 60 * 1000;
+type Admission = { memberId: string; source: CheckInSource; qrCredentialId?: string } | { passHash: string; source: typeof CheckInSource.QR };
 
 @Injectable()
 export class AttendanceService {
@@ -41,12 +43,18 @@ export class AttendanceService {
   }
 
   checkInManual(principal: AuthPrincipal, dto: ManualCheckInDto, ipAddress?: string) {
-    return this.admit(principal, dto.memberId, dto.branchId, CheckInSource.FRONT_DESK, undefined, ipAddress);
+    return this.admit(principal, dto.branchId, { memberId: dto.memberId, source: CheckInSource.FRONT_DESK }, ipAddress);
   }
 
   async checkInQr(principal: AuthPrincipal, dto: QrCheckInDto, ipAddress?: string) {
-    const credential = await this.resolveQr(principal.tenantId, dto.token);
-    return this.admit(principal, credential.memberId, dto.branchId, CheckInSource.QR, credential.id, ipAddress);
+    const token = dto.token.trim();
+    if (token.startsWith(gymPassPrefix)) {
+      const secret = token.slice(gymPassPrefix.length);
+      if (!mobileTokenPattern.test(secret)) throw new BadRequestException("Gym pass is invalid");
+      return this.admit(principal, dto.branchId, { passHash: mobileTokenHash(secret), source: CheckInSource.QR }, ipAddress);
+    }
+    const credential = await this.resolveQr(principal.tenantId, token);
+    return this.admit(principal, dto.branchId, { memberId: credential.memberId, source: CheckInSource.QR, qrCredentialId: credential.id }, ipAddress);
   }
 
   async issueQr(principal: AuthPrincipal, memberId: string, ipAddress?: string) {
@@ -143,14 +151,19 @@ export class AttendanceService {
     };
   }
 
-  private async admit(principal: AuthPrincipal, memberId: string, branchId: string, source: CheckInSource, qrCredentialId?: string, ipAddress?: string) {
+  private async admit(principal: AuthPrincipal, branchId: string, admission: Admission, ipAddress?: string) {
     await this.requireBranch(principal, branchId);
     await this.refreshMembershipStatuses(principal.tenantId);
-    const now = new Date();
+    let memberId: string | undefined;
+    const { source } = admission;
+    const qrCredentialId = "memberId" in admission ? admission.qrCredentialId : undefined;
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const admitVisit = async (tx: Prisma.TransactionClient) => {
+        const now = new Date();
+        const id = "memberId" in admission ? admission.memberId : await this.resolveGymPass(tx, principal.tenantId, admission.passHash, now);
+        memberId = id;
         const member = await tx.member.findFirst({
-          where: { id: memberId, tenantId: principal.tenantId },
+          where: { id, tenantId: principal.tenantId },
           include: { memberships: { include: { plan: { select: { name: true } } }, orderBy: { endsAt: "desc" } } },
         });
         if (!member) throw new NotFoundException("Member not found");
@@ -159,12 +172,12 @@ export class AttendanceService {
         if (!membership) throw new BadRequestException(this.membershipRefusal(member.memberships[0], now));
         if (member.status !== MemberStatus.ACTIVE) throw new BadRequestException(`Member status is ${member.status.toLowerCase()}`);
         const duplicate = await tx.checkIn.findFirst({
-          where: { tenantId: principal.tenantId, memberId, checkedInAt: { gte: new Date(now.getTime() - DUPLICATE_WINDOW_MS) } },
+          where: { tenantId: principal.tenantId, memberId: id, checkedInAt: { gte: new Date(now.getTime() - DUPLICATE_WINDOW_MS) } },
           orderBy: { checkedInAt: "desc" },
         });
         if (duplicate) throw new ConflictException(`Member already checked in at ${duplicate.checkedInAt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`);
         const checkIn = await tx.checkIn.create({
-          data: { tenantId: principal.tenantId, branchId, memberId, membershipId: membership.id, checkedInByUserId: principal.userId, qrCredentialId, source, checkedInAt: now },
+          data: { tenantId: principal.tenantId, branchId, memberId: id, membershipId: membership.id, checkedInByUserId: principal.userId, qrCredentialId, source, checkedInAt: now },
           include: {
             member: { select: { id: true, memberNumber: true, firstName: true, lastName: true } },
             branch: { select: { id: true, name: true, timezone: true } },
@@ -172,13 +185,34 @@ export class AttendanceService {
             checkedInBy: { select: { id: true, name: true } },
           },
         });
-        await this.audit(tx, principal, AuditAction.CHECK_IN, "CheckIn", checkIn.id, ipAddress, { memberId, branchId, membershipId: membership.id, source });
+        await this.audit(tx, principal, AuditAction.CHECK_IN, "CheckIn", checkIn.id, ipAddress, { memberId: id, branchId, membershipId: membership.id, source, ...("passHash" in admission ? { credential: "mobile" } : {}) });
         return checkIn;
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      };
+      const options = { isolationLevel: Prisma.TransactionIsolationLevel.Serializable };
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          return await this.prisma.$transaction(admitVisit, options);
+        } catch (error) {
+          if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2034") throw error;
+          if (attempt === 2) throw new ConflictException("Attendance changed during check-in. Refresh and try again.");
+        }
+      }
     } catch (error) {
       this.logger.warn({ event: "attendance_refused", tenantId: principal.tenantId, memberId, branchId, source, reason: error instanceof Error ? error.message : "Unknown error" });
       throw error;
     }
+  }
+
+  private async resolveGymPass(tx: Prisma.TransactionClient, tenantId: string, passHash: string, now: Date) {
+    const session = await tx.memberMobileSession.findFirst({
+      where: {
+        passHash, passEndsAt: { gt: now }, refreshEndsAt: { gt: now },
+        account: { member: { tenantId, archivedAt: null } },
+      },
+      select: { memberId: true },
+    });
+    if (!session) throw new BadRequestException("Gym pass expired or is unavailable. Ask the member to open a fresh pass.");
+    return session.memberId;
   }
 
   private async resolveQr(tenantId: string, token: string) {
