@@ -186,14 +186,17 @@ const pdfMimeType = "application/pdf";
 type ReceiptAction = "detail" | "preview" | "share" | "print";
 
 async function createReceiptFile(receipt: MemberReceiptDetail, html: string) {
-  const { uri } = await Print.printToFileAsync({ html });
-  const generated = new File(uri);
-  if (!generated.exists || !generated.size) throw new Error("Receipt PDF is empty");
+  const { base64 } = await Print.printToFileAsync({ html, base64: true });
+  if (!base64?.startsWith("JVBERi0")) throw new Error("Receipt PDF is invalid");
+
+  // Write into this app's cache instead of relying on the print module's temporary URI.
   const folder = new Directory(Paths.cache, "member-receipts", receipt.id);
   folder.create({ idempotent: true, intermediates: true });
   const number = receipt.receiptNumber.replace(/[^A-Za-z0-9_-]+/g, "-").slice(0, 100);
   const output = new File(folder, `Receipt-${number || "payment"}.pdf`);
-  generated.move(output, { overwrite: true });
+  output.create({ overwrite: true });
+  await output.write(base64, { encoding: "base64" });
+  if (!output.size) throw new Error("Receipt PDF is empty");
   return output;
 }
 
