@@ -1,15 +1,17 @@
 /* Tenant-scoped themes; platform administration keeps its own visual identity. */
-.gym-shell, .auth-page {
+.gym-shell, .auth-page, .public-policy-footer {
   --theme-paper: #f5f2ef; --theme-surface: #fff; --theme-ink: #1a1919;
   --theme-muted: #716e6b; --theme-line: #e5e0dc; --theme-sidebar: #080808;
   --theme-soft: #faf8f6; --theme-active: #281313; --theme-accent-ink: #fff;
 }
-[data-gym-theme="ocean-blue"] {
+[data-gym-theme="ocean-blue"],
+:is(.gym-shell, .auth-page)[data-gym-theme="ocean-blue"] ~ .public-policy-footer {
   --theme-paper: #eff5fa; --theme-surface: #fff; --theme-ink: #102a43;
   --theme-muted: #526d82; --theme-line: #d1e0ed; --theme-sidebar: #102a43;
   --theme-soft: #f3f8fc; --theme-active: #1c4465;
 }
-[data-gym-theme="black-amber"] {
+[data-gym-theme="black-amber"],
+:is(.gym-shell, .auth-page)[data-gym-theme="black-amber"] ~ .public-policy-footer {
   --theme-paper: #171717; --theme-surface: #232323; --theme-ink: #f5f5f5;
   --theme-muted: #bdbdbd; --theme-line: #454545; --theme-sidebar: #080808;
   --theme-soft: #2b2b2b; --theme-active: #3a2d10; --theme-accent-ink: #171717;

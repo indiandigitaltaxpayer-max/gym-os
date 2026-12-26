@@ -34,7 +34,7 @@ Use a test workspace running the Phase 4 API and web release. Give each phone it
 1. Open **Member → Home → Pay dues**. Compare the invoice number, due date, and remaining balance with Work. Check that the other phone’s invoice is absent.
 2. Tap **Pay online** when the gym has Razorpay test mode configured. First cancel checkout and verify the balance is still due. Complete a test-mode payment, return to the app and tap **Refresh payment status**. The balance and receipt should reflect the confirmed payment.
 3. For **Pay by bank UPI**, open the payment page and check the receiving name, UPI ID and amount without sending money. The invoice should still be due. Have authorized staff record the simulated, verified credit in Work and refresh the phone. Check that a partial payment reduces the balance and a full payment clears it.
-4. Under **Billing → Receipts**, open a receipt and compare it with Work. Tap **Save or share PDF** and open the saved PDF to verify the gym, member, invoice, amount, date, and receipt number. Repeat on Android and iPhone.
+4. Under **Billing → Receipts**, open a receipt and compare it with Work. Tap **Open PDF** to preview it, then use **Save or share PDF** to keep a copy. Check the gym, member, invoice, amount, date, and receipt number on Android and iPhone.
 
 ## Activate a member
 

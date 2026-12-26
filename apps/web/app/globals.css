@@ -902,4 +902,23 @@ fieldset legend { padding: 0 5px; color: #4d5851; font-size: 12px; font-weight: 
 .policy-card li { margin-bottom: 10px; }
 .policy-card a { overflow-wrap: anywhere; }
 .policy-card footer { display: flex; flex-wrap: wrap; gap: 24px; margin-top: 36px; padding-top: 22px; border-top: 1px solid #e7e3dd; font-size: 14px; }
-.public-policy-footer { display: flex; justify-content: center; gap: 22px; padding: 16px; background: #f7f5f1; font-size: 12px; }
+.public-policy-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 24px;
+  padding: 10px clamp(16px, 4vw, 32px);
+  border-top: 1px solid var(--theme-line, var(--line));
+  background: var(--theme-paper, var(--paper));
+  font-size: 13px;
+}
+.public-policy-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--theme-muted, var(--muted));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.public-policy-footer a:hover, .public-policy-footer a:focus-visible { color: var(--theme-ink, var(--ink)); }
+.public-policy-footer a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 2px; }
