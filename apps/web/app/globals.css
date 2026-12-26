@@ -245,11 +245,32 @@ fieldset legend { padding: 0 5px; color: #4d5851; font-size: 12px; font-weight: 
 .qr-document p { margin: 6px 0 15px; color: var(--muted); font-size: 12px; }
 .qr-document img { width: min(300px, 100%); aspect-ratio: 1; image-rendering: pixelated; }
 .qr-document small { margin-top: 6px; color: var(--muted); font-size: 10px; }
-.billing-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--line); background: var(--line); gap: 1px; }
-.billing-summary article { min-height: 104px; padding: 20px; background: #fff; }
-.billing-summary span, .billing-summary strong { display: block; }
-.billing-summary span { color: var(--muted); font-size: 11px; font-weight: 700; }
-.billing-summary strong { margin-top: 9px; font-family: Manrope, "Segoe UI", Arial, sans-serif; font-size: 23px; }
+.billing-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.billing-summary article {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--white);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.billing-summary span { color: var(--muted); font-size: 13px; font-weight: 700; line-height: 1.35; }
+.billing-summary strong {
+  font-family: Manrope, "Segoe UI", Arial, sans-serif;
+  font-size: clamp(23px, 2.1vw, 32px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.billing-summary .billing-summary-overdue {
+  background: var(--status-warning-bg, var(--amber-soft));
+  color: var(--status-warning-ink, var(--amber));
+}
+.billing-summary .billing-summary-overdue span { color: inherit; }
 .billing-filters { min-height: 64px; padding: 12px 20px; display: grid; grid-template-columns: minmax(240px, 1fr) 180px 180px; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); }
 .billing-filters .search { min-width: 0; width: 100%; }
 .billing-filters > select { min-width: 0; width: 100%; height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 5px; color: var(--ink); background: #fff; }
@@ -259,9 +280,9 @@ fieldset legend { padding: 0 5px; color: #4d5851; font-size: 12px; font-weight: 
 .workspace-launcher-links .secondary { min-height: 44px; justify-content: flex-start; text-align: left; }
 @media screen and (max-width: 680px) {
   .billing-workspace .billing-table { display: none; }
-  .billing-workspace .billing-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .billing-workspace .billing-summary article { min-height: 72px; padding: 11px; overflow-wrap: anywhere; }
-  .billing-workspace .billing-summary strong { margin-top: 4px; font-size: 17px; }
+  .billing-summary { gap: 8px; }
+  .billing-summary article { gap: 6px; padding: 12px; }
+  .billing-summary strong { font-size: clamp(17px, 5vw, 23px); }
   .billing-phone-list { display: grid; list-style: none; padding: 12px; margin: 0; gap: 10px; }
   .billing-phone-list li { border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow-wrap: anywhere; }
   .billing-card-heading { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 6px 10px; justify-content: space-between; }
@@ -556,7 +577,7 @@ fieldset legend { padding: 0 5px; color: #4d5851; font-size: 12px; font-weight: 
   .checkin-list { grid-template-columns: 1fr; }
   .checkin:nth-child(odd) { border-right: 0; }
   .member-filters { grid-template-columns: 1fr 1fr; }
-  .billing-summary { grid-template-columns: 1fr 1fr; }
+  .billing-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .attendance-summary { grid-template-columns: 1fr 1fr; }
   .lead-summary { grid-template-columns: 1fr 1fr; }
   .notification-summary { grid-template-columns: 1fr 1fr; }
@@ -660,7 +681,6 @@ fieldset legend { padding: 0 5px; color: #4d5851; font-size: 12px; font-weight: 
   .platform-summary { grid-template-columns: 1fr; }
   .summary { grid-template-columns: 1fr; }
   .summary article { min-height: 132px; }
-  .billing-summary { grid-template-columns: 1fr; }
   .attendance-summary { grid-template-columns: 1fr; }
   .lead-summary { grid-template-columns: 1fr; }
   .notification-summary { grid-template-columns: 1fr; }

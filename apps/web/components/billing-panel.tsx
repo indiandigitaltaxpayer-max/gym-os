@@ -107,7 +107,9 @@ export function BillingPanel({ branches, currency, canWrite, canViewSummary, can
     {canViewSummary && <section className="billing-summary" aria-label="Billing summary">
       <article><span>Revenue this month</span><strong>{money(summary?.revenueThisMonthMinor)}</strong></article>
       <article><span>Outstanding</span><strong>{money(summary?.outstandingMinor)}</strong></article>
-      <article><span>Overdue</span><strong>{money(summary?.overdueMinor)}</strong></article>
+      <article className={summary && summary.overdueMinor > 0 ? "billing-summary-overdue" : undefined}>
+        <span>Overdue</span><strong>{money(summary?.overdueMinor)}</strong>
+      </article>
       <article><span>Invoices this month</span><strong>{summary?.invoicesThisMonth ?? 0}</strong></article>
     </section>}
     <section className="workspace">
