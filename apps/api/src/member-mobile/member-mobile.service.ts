@@ -138,6 +138,11 @@ export class MemberMobileService {
     return profile(session.account.member);
   }
 
+  async signedInMember(authorization?: string) {
+    const { account: { member } } = await this.requireSession(authorization);
+    return member;
+  }
+
   async home(authorization?: string) {
     const { account: { member } } = await this.requireSession(authorization);
     const now = new Date();

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Post, Req } from "@nestjs/common";
+import { Body, Controller, Get, Header, Headers, Param, Post, Req } from "@nestjs/common";
 import type { Request } from "express";
 import { CurrentUser } from "../auth/current-user.decorator";
 import type { AuthPrincipal } from "../auth/auth.types";
@@ -17,9 +17,11 @@ export class MemberPaymentLinksController {
   create(@CurrentUser() principal: AuthPrincipal, @Param("invoiceId") invoiceId: string, @Body() dto: CreateMemberPaymentLinkDto, @Req() request: Request) { return this.payments.createMemberLink(principal, invoiceId, dto, request.ip); }
 
   @Public() @Get("public/payment-links/:token")
+  @Header("Cache-Control", "no-store")
   detail(@Param("token") token: string) { return this.payments.publicDetail(token); }
 
   @Public() @Post("public/payment-links/:token/checkout")
+  @Header("Cache-Control", "no-store")
   checkout(@Param("token") token: string) { return this.payments.checkout(token); }
 
   @Public() @Post("public/payment-links/:token/verify")

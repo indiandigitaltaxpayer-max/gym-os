@@ -27,6 +27,15 @@ On each phone, open **Member**, activate a synthetic member, sign out, and sign 
 3. On the member phone, open **Activity** and confirm the latest visit shows **Demo Central**, the correct time, and **QR check-in**. Use **Refresh visits** if Activity was already open.
 4. Try scanning again during the duplicate window. Verify that Attendance reports the existing visit and Activity still shows one new visit. Wait for the displayed pass to refresh and try the old code. Use a separate synthetic member with a frozen or expired membership to check that Home blocks pass issuance. Front desk can use **Find a member → Check in** to assist when the member phone has poor connectivity.
 
+### Phase 4 dues and receipts test
+
+Use a test workspace running the Phase 4 API and web release. Give each phone its own synthetic member with an open or partially paid invoice. Use a Razorpay test-mode connection for checkout. For the direct UPI confirmation test, use a synthetic request and a simulated bank credit in the test workspace.
+
+1. Open **Member → Home → Pay dues**. Compare the invoice number, due date, and remaining balance with Work. Check that the other phone’s invoice is absent.
+2. Tap **Pay online** when the gym has Razorpay test mode configured. First cancel checkout and verify the balance is still due. Complete a test-mode payment, return to the app and tap **Refresh payment status**. The balance and receipt should reflect the confirmed payment.
+3. For **Pay by bank UPI**, open the payment page and check the receiving name, UPI ID and amount without sending money. The invoice should still be due. Have authorized staff record the simulated, verified credit in Work and refresh the phone. Check that a partial payment reduces the balance and a full payment clears it.
+4. Under **Billing → Receipts**, open a receipt and compare it with Work. Tap **Save or share PDF** and open the saved PDF to verify the gym, member, invoice, amount, date, and receipt number. Repeat on Android and iPhone.
+
 ## Activate a member
 
 1. In the existing web workspace, open **Members** and select the person’s profile.

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Header, Headers, HttpCode, Post, Query } from "@nestjs/common";
 import { Public } from "../common/public.decorator";
-import { MemberActivationDto, MemberLoginDto, MemberRefreshDto, MemberVisitsQueryDto } from "./member-mobile.dto";
+import { MemberActivationDto, MemberLoginDto, MemberPageQueryDto, MemberRefreshDto } from "./member-mobile.dto";
 import { MemberMobileService } from "./member-mobile.service";
 
 @Public()
@@ -24,7 +24,7 @@ export class MemberMobileController {
   home(@Headers("authorization") authorization?: string) { return this.members.home(authorization); }
 
   @Get("visits") @Header("Cache-Control", "no-store")
-  visits(@Query() query: MemberVisitsQueryDto, @Headers("authorization") authorization?: string) {
+  visits(@Query() query: MemberPageQueryDto, @Headers("authorization") authorization?: string) {
     return this.members.visits(query.before, authorization);
   }
 

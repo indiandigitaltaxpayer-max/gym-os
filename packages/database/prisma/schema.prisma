@@ -905,6 +905,7 @@ model Invoice {
   @@unique([tenantId, invoiceNumber])
   @@index([tenantId, status, dueAt])
   @@index([tenantId, branchId, issuedAt])
+  @@index([tenantId, memberId, status, dueAt])
 }
 
 model MemberPaymentLink {
@@ -913,7 +914,7 @@ model MemberPaymentLink {
   id                String        @id @default(cuid())
   tenantId          String
   invoiceId         String
-  createdByUserId   String
+  createdByUserId   String?
   tokenHash         String        @unique
   amountMinor       Int
   currency          String        @default("INR")
@@ -927,7 +928,7 @@ model MemberPaymentLink {
   updatedAt         DateTime      @updatedAt
   tenant            Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   invoice           Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  createdBy         User          @relation(fields: [createdByUserId], references: [id])
+  createdBy         User?         @relation(fields: [createdByUserId], references: [id], onDelete: Restrict)
 
   @@index([tenantId, invoiceId, status])
   @@index([connectionId])
@@ -1020,7 +1021,7 @@ model DirectUpiRequest {
   id               String @id @default(cuid())
   tenantId         String
   invoiceId        String
-  createdByUserId  String
+  createdByUserId  String?
   tokenHash        String @unique
   amountMinor      Int
   upiId            String

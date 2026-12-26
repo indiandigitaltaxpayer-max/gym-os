@@ -21,7 +21,10 @@ export default function PaymentLinkPage({ params }: { params: Promise<{ token: s
     void fetch(`${API_URL}/public/payment-links/${encodeURIComponent(token)}`).then(async (response) => {
       if (!response.ok) throw new Error("This payment link is unavailable.");
       return response.json() as Promise<Link>;
-    }).then((result) => { setLink(result); setMessage(result.expired ? "This payment link is no longer available." : ""); }).catch((error: Error) => setMessage(error.message));
+    }).then((result) => {
+      setLink(result);
+      setMessage(result.status === "CAPTURED" ? "Payment received successfully. You may close this page." : result.expired ? "This payment link is no longer available." : "");
+    }).catch((error: Error) => setMessage(error.message));
   }, [token]);
 
   const pay = useCallback(async () => {
@@ -37,9 +40,15 @@ export default function PaymentLinkPage({ params }: { params: Promise<{ token: s
         const script = document.createElement("script"); script.src = "https://checkout.razorpay.com/v1/checkout.js"; script.onload = () => resolve(); script.onerror = () => reject(new Error("Could not open secure checkout.")); document.head.appendChild(script);
       });
       const razorpay = new window.Razorpay!({ key: data.key, amount: data.amountMinor, currency: data.currency, name: data.name, description: data.description, order_id: data.orderId, prefill: data.prefill, handler: async (result: { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string }) => {
-        const verified = await fetch(`${API_URL}/public/payment-links/${encodeURIComponent(token)}/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ razorpayPaymentId: result.razorpay_payment_id, razorpayOrderId: result.razorpay_order_id, razorpaySignature: result.razorpay_signature }) });
-        if (!verified.ok) { setMessage("Payment needs confirmation. Please contact the gym or try again."); return; }
-        setMessage("Payment received successfully. You may close this page."); setLink((current) => current ? { ...current, expired: true, status: "CAPTURED" } : current);
+        try {
+          const verified = await fetch(`${API_URL}/public/payment-links/${encodeURIComponent(token)}/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ razorpayPaymentId: result.razorpay_payment_id, razorpayOrderId: result.razorpay_order_id, razorpaySignature: result.razorpay_signature }) });
+          if (!verified.ok) throw new Error("Payment confirmation pending");
+          setMessage("Payment received successfully. You may close this page.");
+          setLink((current) => current ? { ...current, expired: true, status: "CAPTURED" } : current);
+        } catch {
+          setMessage("Payment needs confirmation. Check with the gym before paying again.");
+          setLink((current) => current ? { ...current, expired: true } : current);
+        }
       }, modal: { ondismiss: () => setBusy(false) } });
       razorpay.open();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not start checkout."); }

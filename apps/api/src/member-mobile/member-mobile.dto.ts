@@ -16,6 +16,6 @@ export class MemberRefreshDto {
   @IsString() @Matches(mobileTokenPattern) refreshToken!: string;
 }
 
-export class MemberVisitsQueryDto {
+export class MemberPageQueryDto {
   @IsOptional() @IsString() @MinLength(1) @MaxLength(100) before?: string;
 }

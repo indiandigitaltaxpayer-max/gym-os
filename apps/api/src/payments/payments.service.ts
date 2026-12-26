@@ -8,6 +8,7 @@ import { PrismaService } from "../common/prisma.service";
 import type { PlatformPrincipal } from "../platform/platform.types";
 import { CreateMemberPaymentLinkDto, CreatePlatformChargeDto, VerifyCheckoutDto } from "./payments.dto";
 import { RazorpayService } from "./razorpay.service";
+import { mobileCheckoutLifetimeMs, payableInvoiceStatuses, type MemberPaymentScope } from "./member-payment-scope";
 
 type LinkKind = "member" | "platform";
 
@@ -17,16 +18,30 @@ export class PaymentsService {
 
   async createMemberLink(principal: AuthPrincipal, invoiceId: string, dto: CreateMemberPaymentLinkDto, ipAddress?: string) {
     this.requirePaymentWrite(principal);
-    const invoice = await this.prisma.invoice.findFirst({ where: { id: invoiceId, tenantId: principal.tenantId, branchId: { in: principal.branchIds }, status: { in: [InvoiceStatus.OPEN, InvoiceStatus.PARTIALLY_PAID] } }, include: { tenant: { select: { currency: true } } } });
+    return this.createInvoiceLink(principal, invoiceId, this.expiry(dto.expiresAt), ipAddress);
+  }
+
+  async memberCheckoutAvailable(tenantId: string) {
+    return (await this.gymConnections.readiness(tenantId)).status === "CONNECTED";
+  }
+
+  createMobileLink(member: MemberPaymentScope, invoiceId: string, ipAddress?: string) {
+    return this.createInvoiceLink(member, invoiceId, new Date(Date.now() + mobileCheckoutLifetimeMs), ipAddress);
+  }
+
+  private async createInvoiceLink(actor: AuthPrincipal | MemberPaymentScope, invoiceId: string, expiresAt: Date, ipAddress?: string) {
+    const { tenantId } = actor;
+    const scope = "memberId" in actor ? { memberId: actor.memberId } : { branchId: { in: actor.branchIds } };
+    const invoice = await this.prisma.invoice.findFirst({ where: { id: invoiceId, tenantId, ...scope, status: { in: payableInvoiceStatuses } }, include: { tenant: { select: { currency: true } } } });
     if (!invoice) throw new NotFoundException("Payable invoice not found");
     const amountMinor = invoice.totalMinor - invoice.paidMinor;
     if (amountMinor <= 0) throw new BadRequestException("Invoice is already paid");
-    const context = await this.gymConnections.credentials(principal.tenantId);
+    const context = await this.gymConnections.credentials(tenantId);
     const token = this.token();
-    const expiresAt = this.expiry(dto.expiresAt);
     const link = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.memberPaymentLink.create({ data: { connectionId: context.connectionId, tenantId: principal.tenantId, invoiceId, createdByUserId: principal.userId, tokenHash: this.hash(token), amountMinor, currency: invoice.tenant.currency, expiresAt } });
-      await tx.auditEvent.create({ data: { tenantId: principal.tenantId, action: AuditAction.PAYMENT, entityType: "MemberPaymentLink", entityId: created.id, ipAddress, metadata: { invoiceId, amountMinor, expiresAt } } });
+      const actorUserId = "userId" in actor ? actor.userId : undefined;
+      const created = await tx.memberPaymentLink.create({ data: { connectionId: context.connectionId, tenantId, invoiceId, createdByUserId: actorUserId, tokenHash: this.hash(token), amountMinor, currency: invoice.tenant.currency, expiresAt } });
+      await tx.auditEvent.create({ data: { tenantId, actorUserId, action: AuditAction.PAYMENT, entityType: "MemberPaymentLink", entityId: created.id, ipAddress, metadata: { invoiceId, amountMinor, expiresAt, ...("memberId" in actor ? { memberId: actor.memberId, channel: "mobile" } : {}) } } });
       return created;
     });
     return { id: link.id, url: this.publicUrl(token), amountMinor, currency: link.currency, expiresAt: link.expiresAt };
@@ -52,7 +67,8 @@ export class PaymentsService {
     const resolved = await this.resolve(token);
     if (resolved.kind === "member") {
       const { link } = resolved;
-      return { kind: "member", status: link.status, expired: this.memberUnavailable(link), title: link.tenant.brandName ?? link.tenant.name, brandColor: link.tenant.brandColor, description: `Membership payment for ${link.invoice.member.firstName} ${link.invoice.member.lastName}`, amountMinor: link.invoice.totalMinor - link.invoice.paidMinor, currency: link.currency, expiresAt: link.expiresAt };
+      const status = link.invoice.status === InvoiceStatus.PAID ? PaymentStatus.CAPTURED : link.status;
+      return { kind: "member", status, expired: this.memberUnavailable(link), title: link.tenant.brandName ?? link.tenant.name, brandColor: link.tenant.brandColor, description: `Membership payment for ${link.invoice.member.firstName} ${link.invoice.member.lastName}`, amountMinor: link.invoice.totalMinor - link.invoice.paidMinor, currency: link.currency, expiresAt: link.expiresAt };
     }
     const { charge } = resolved;
     return { kind: "platform", status: charge.status, expired: this.unavailable(charge), title: "Gym Growth OS", description: charge.description, subtotalMinor: charge.subtotalMinor, taxMinor: charge.taxMinor, taxRateBps: charge.taxRateBps, amountMinor: charge.amountMinor, currency: charge.currency, expiresAt: charge.expiresAt, keyId: this.razorpay.keyId };
@@ -69,13 +85,29 @@ export class PaymentsService {
       if (this.memberUnavailable(link) || !link.connectionId) throw new BadRequestException("This gym payment link is unavailable. Ask the gym for a new link.");
       const context = await this.gymConnections.credentials(link.tenantId, link.connectionId);
       return this.prisma.$transaction(async tx => {
-        await tx.$queryRaw`SELECT "id" FROM "MemberPaymentLink" WHERE "id" = ${link.id} FOR UPDATE`;
+        // Reuse the provider order across payment links for the same invoice balance.
+        await tx.$queryRaw`SELECT "id" FROM "Invoice" WHERE "id" = ${link.invoiceId} FOR UPDATE`;
         const fresh = await tx.memberPaymentLink.findUniqueOrThrow({ where: { id: link.id }, include: { invoice: true } });
         this.requireAvailable(fresh);
-        if (fresh.invoice.status === InvoiceStatus.VOID || fresh.invoice.totalMinor - fresh.invoice.paidMinor !== fresh.amountMinor) throw new BadRequestException("Invoice balance changed. Ask the gym for a new payment link.");
-        const order = fresh.razorpayOrderId ? { id: fresh.razorpayOrderId } : await this.gymConnections.request<{ id: string }>(context, "/orders", { amount: fresh.amountMinor, currency: fresh.currency, receipt: `member_${fresh.id}`, notes: { kind: "member", linkId: fresh.id } });
-        if (!fresh.razorpayOrderId) await tx.memberPaymentLink.update({ where: { id: fresh.id }, data: { razorpayOrderId: order.id } });
-        return { key: context.keyId, orderId: order.id, amountMinor: fresh.amountMinor, currency: fresh.currency, name: link.tenant.brandName ?? link.tenant.name, description: `Invoice ${link.invoice.invoiceNumber}`, prefill: { name: `${link.invoice.member.firstName} ${link.invoice.member.lastName}`, email: link.invoice.member.email ?? undefined, contact: link.invoice.member.phone ?? undefined } };
+        if (!payableInvoiceStatuses.includes(fresh.invoice.status) || fresh.invoice.totalMinor - fresh.invoice.paidMinor !== fresh.amountMinor) throw new BadRequestException("Invoice balance changed. Open an updated payment link.");
+        let orderId = fresh.razorpayOrderId;
+        if (!orderId) {
+          const existing = await tx.memberPaymentLink.findFirst({
+            where: {
+              tenantId: fresh.tenantId, invoiceId: fresh.invoiceId, connectionId: fresh.connectionId,
+              amountMinor: fresh.amountMinor, currency: fresh.currency, revokedAt: null,
+              razorpayOrderId: { not: null }, status: { in: [PaymentStatus.PENDING, PaymentStatus.FAILED] },
+            },
+            orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { razorpayOrderId: true },
+          });
+          orderId = existing?.razorpayOrderId ?? null;
+        }
+        if (!orderId) {
+          const order = await this.gymConnections.request<{ id: string }>(context, "/orders", { amount: fresh.amountMinor, currency: fresh.currency, receipt: `member_${fresh.id}`, notes: { kind: "member", linkId: fresh.id } });
+          orderId = order.id;
+          await tx.memberPaymentLink.update({ where: { id: fresh.id }, data: { razorpayOrderId: orderId } });
+        }
+        return { key: context.keyId, orderId, amountMinor: fresh.amountMinor, currency: fresh.currency, name: link.tenant.brandName ?? link.tenant.name, description: `Invoice ${link.invoice.invoiceNumber}`, prefill: { name: `${link.invoice.member.firstName} ${link.invoice.member.lastName}`, email: link.invoice.member.email ?? undefined, contact: link.invoice.member.phone ?? undefined } };
       }, { timeout: 25000 });
     }
     return this.prisma.$transaction(async tx => {
@@ -90,17 +122,24 @@ export class PaymentsService {
 
   async verify(token: string, dto: VerifyCheckoutDto) {
     const resolved = await this.resolve(token);
-    const expectedOrder = resolved.kind === "member" ? resolved.link.razorpayOrderId : resolved.charge.razorpayOrderId;
-    if (!expectedOrder || expectedOrder !== dto.razorpayOrderId) throw new BadRequestException("Payment order does not match this link");
     if (resolved.kind === "member") {
       const link = resolved.link;
       if (!link.connectionId) throw new BadRequestException("Legacy gym payment link cannot be verified through the platform account");
+      const expectedOrder = dto.razorpayOrderId;
+      const orderLink = link.razorpayOrderId ? link : await this.prisma.memberPaymentLink.findUnique({ where: { razorpayOrderId: expectedOrder } });
+      if (!orderLink || orderLink.razorpayOrderId !== expectedOrder || orderLink.tenantId !== link.tenantId ||
+          orderLink.invoiceId !== link.invoiceId || orderLink.connectionId !== link.connectionId ||
+          orderLink.amountMinor !== link.amountMinor || orderLink.currency !== link.currency) {
+        throw new BadRequestException("Payment order does not match this link");
+      }
       const context = await this.gymConnections.credentials(link.tenantId, link.connectionId);
       if (!this.razorpay.verifyCheckout(expectedOrder, dto.razorpayPaymentId, dto.razorpaySignature, context.checkoutSecret)) throw new BadRequestException("Payment verification failed");
       const payment = await this.gymConnections.request<{ order_id: string; id: string; status: string; amount: number; currency: string; method?: string }>(context, `/payments/${encodeURIComponent(dto.razorpayPaymentId)}`);
       if (payment.id !== dto.razorpayPaymentId || payment.order_id !== expectedOrder || payment.status !== "captured") throw new BadRequestException("Payment has not been captured");
       await this.capture("member", expectedOrder, payment.id, payment.amount, payment.currency, payment.method);
     } else {
+      const expectedOrder = resolved.charge.razorpayOrderId;
+      if (!expectedOrder || expectedOrder !== dto.razorpayOrderId) throw new BadRequestException("Payment order does not match this link");
       if (!this.razorpay.verifyCheckout(expectedOrder, dto.razorpayPaymentId, dto.razorpaySignature)) throw new BadRequestException("Payment verification failed");
       const payment = await this.razorpay.payment(dto.razorpayPaymentId);
       if (payment.id !== dto.razorpayPaymentId || payment.order_id !== expectedOrder || payment.status !== "captured") throw new BadRequestException("Payment has not been captured");
@@ -181,7 +220,7 @@ export class PaymentsService {
       if (!link.connectionId) throw new BadRequestException("Legacy member payment requires manual reconciliation");
       if (link.razorpayPaymentId === paymentId || link.status === PaymentStatus.CAPTURED) return link;
       const balance = link.invoice.totalMinor - link.invoice.paidMinor;
-      if (link.invoice.status === InvoiceStatus.VOID || link.amountMinor !== amountMinor || link.currency !== currency || balance !== amountMinor) throw new BadRequestException("Payment amount does not match the invoice balance");
+      if (!payableInvoiceStatuses.includes(link.invoice.status) || link.amountMinor !== amountMinor || link.currency !== currency || balance !== amountMinor) throw new BadRequestException("Payment amount does not match the invoice balance");
       const sequence = await tx.tenant.update({ where: { id: link.tenantId }, data: { receiptSequence: { increment: 1 } }, select: { slug: true, receiptSequence: true } });
       const receiptNumber = `${sequence.slug.toUpperCase()}-RCT-${String(sequence.receiptSequence).padStart(5, "0")}`;
       const recorded = await tx.payment.create({ data: { tenantId: link.tenantId, invoiceId: link.invoiceId, receiptNumber, amountMinor, method: PaymentMethod.ONLINE, provider: "RAZORPAY", providerRef: paymentId, idempotencyKey: `razorpay:${paymentId}`, paidAt: new Date() } });
@@ -206,7 +245,7 @@ export class PaymentsService {
   }
 
   private memberUnavailable(link: any) {
-    return this.unavailable(link) || !link.connectionId || link.connection?.status !== "CONNECTED" || link.connection?.mode !== process.env.RAZORPAY_OAUTH_MODE || link.connection?.clientId !== process.env.RAZORPAY_OAUTH_CLIENT_ID || !["ACTIVE", "TRIAL"].includes(link.tenant.status) || link.invoice.status === InvoiceStatus.VOID || link.invoice.totalMinor - link.invoice.paidMinor !== link.amountMinor;
+    return this.unavailable(link) || !link.connectionId || link.connection?.status !== "CONNECTED" || link.connection?.mode !== process.env.RAZORPAY_OAUTH_MODE || link.connection?.clientId !== process.env.RAZORPAY_OAUTH_CLIENT_ID || !["ACTIVE", "TRIAL"].includes(link.tenant.status) || !payableInvoiceStatuses.includes(link.invoice.status) || link.invoice.totalMinor - link.invoice.paidMinor !== link.amountMinor;
   }
 
   private unavailable(record: { status: PaymentStatus; expiresAt: Date; revokedAt?: Date | null }) { return record.status === PaymentStatus.CAPTURED || !!record.revokedAt || record.expiresAt <= new Date(); }

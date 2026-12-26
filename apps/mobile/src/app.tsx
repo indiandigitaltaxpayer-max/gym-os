@@ -6,13 +6,14 @@ import {
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { activateMember, signInMember, workspaceOrigin } from "./member-api";
+import { MemberBilling, type BillingView } from "./member-billing";
 import { GymPass, MemberHome, VisitHistory } from "./member-screens";
 import { Action, palette } from "./mobile-ui";
 import { useMemberSession } from "./use-member-session";
 
 const origin = workspaceOrigin();
 const gymPhoto = require("../../web/public/images/gym-floor.jpg");
-const memberTabs = { home: "Home", pass: "Pass", activity: "Activity", account: "Account" } as const;
+const memberTabs = { home: "Home", pass: "Pass", activity: "Activity", billing: "Billing", account: "Account" } as const;
 type MemberView = keyof typeof memberTabs;
 
 function Field({ label, ...input }: TextInputProps & { label: string }) {
@@ -26,6 +27,7 @@ function MobileWorkspace() {
   const session = useMemberSession(origin);
   const [area, setArea] = useState<"member" | "work">("member");
   const [memberView, setMemberView] = useState<MemberView>("home");
+  const [billingView, setBillingView] = useState<BillingView>("dues");
   const scroll = useRef<ScrollViewInstance>(null);
   const [mode, setMode] = useState<"login" | "activate">("login");
   const [workspace, setWorkspace] = useState("");
@@ -75,9 +77,14 @@ function MobileWorkspace() {
   const memberArea = area === "member" && member;
   const title = area === "work" ? "Your workspace" : member ? `Hi, ${member.firstName}` : activation ? "Activate account" : "Member sign-in";
 
-  function showMemberView(view: MemberView) {
-    setMemberView(view);
+  function moveToTop() {
     scroll.current?.scrollTo({ y: 0, animated: false });
+  }
+
+  function showMemberView(view: MemberView) {
+    if (view === "billing") setBillingView("dues");
+    setMemberView(view);
+    moveToTop();
   }
 
   return <SafeAreaView style={styles.safe}>
@@ -114,9 +121,11 @@ function MobileWorkspace() {
           <Action label={opening ? "Opening workspace…" : "Open workspace"} disabled={!origin || opening} onPress={() => void openWork()} />
           {!!workError && <Text accessibilityRole="alert" style={styles.issue}>{workError}</Text>}
         </View> : member ? (
-          memberView === "home" ? <MemberHome member={member} request={session.requestMember} showPass={() => showMemberView("pass")} />
+          memberView === "home" ? <MemberHome member={member} request={session.requestMember} showPass={() => showMemberView("pass")}
+            showBilling={(view) => { showMemberView("billing"); setBillingView(view); }} />
           : memberView === "pass" ? <GymPass request={session.requestMember} />
           : memberView === "activity" ? <VisitHistory request={session.requestMember} />
+          : memberView === "billing" ? <MemberBilling request={session.requestMember} initialView={billingView} moveToTop={moveToTop} />
           : <View style={styles.panel}>
             <View style={[styles.accountMarker, { backgroundColor: accent }]} importantForAccessibility="no" />
             <Text style={styles.accountName}>{member.firstName} {member.lastName}</Text>

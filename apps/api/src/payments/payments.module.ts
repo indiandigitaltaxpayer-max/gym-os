@@ -10,5 +10,5 @@ import { MemberPaymentLinksController, PlatformChargesController } from "./payme
 import { PaymentsService } from "./payments.service";
 import { RazorpayService } from "./razorpay.service";
 
-@Module({ imports: [BillingModule], controllers: [DirectUpiSettingsController, DirectUpiPaymentsController, MemberPaymentLinksController, PlatformChargesController, GymPaymentConnectionsController, PlatformPaymentReadinessController], providers: [DirectUpiService, PaymentsService, RazorpayService, PrismaService, GymPaymentConnectionsService, RazorpayOAuthClient], exports: [PaymentsService] })
+@Module({ imports: [BillingModule], controllers: [DirectUpiSettingsController, DirectUpiPaymentsController, MemberPaymentLinksController, PlatformChargesController, GymPaymentConnectionsController, PlatformPaymentReadinessController], providers: [DirectUpiService, PaymentsService, RazorpayService, PrismaService, GymPaymentConnectionsService, RazorpayOAuthClient], exports: [PaymentsService, DirectUpiService] })
 export class PaymentsModule {}

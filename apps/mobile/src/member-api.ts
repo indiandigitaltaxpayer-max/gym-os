@@ -22,6 +22,18 @@ export type MemberHomeData = {
 export type MemberGymPass = { qrDataUrl: string; validForMs: number };
 export type MemberVisit = { id: string; checkedInAt: string; source: string; branch: { name: string; timezone: string } };
 export type MemberVisitPage = { items: MemberVisit[]; nextCursor: string | null };
+export type CheckoutMethod = "RAZORPAY" | "DIRECT_UPI";
+export type MemberDue = { id: string; invoiceNumber: string; dueAt: string; totalMinor: number; paidMinor: number };
+export type MemberReceipt = {
+  id: string; receiptNumber: string; amountMinor: number; paidAt: string; method: string;
+  invoice: { invoiceNumber: string; branch: { name: string } };
+};
+export type MemberReceiptDetail = MemberReceipt & {
+  currency: string; timezone: string; gymName: string; memberName: string; memberNumber: string;
+};
+type BillingPage<T> = { items: T[]; nextCursor: string | null; currency: string; timezone: string };
+export type MemberDuePage = BillingPage<MemberDue> & { methods: CheckoutMethod[] };
+export type MemberReceiptPage = BillingPage<MemberReceipt>;
 export type AuthorizedMemberRequest = <T>(request: (origin: string, accessToken: string) => Promise<T>) => Promise<T>;
 
 export class MemberRequestError extends Error {
@@ -82,3 +94,15 @@ export const createMemberGymPass = (origin: string, accessToken: string) =>
   memberRequest<MemberGymPass>(origin, "/gym-pass", { accessToken, data: {}, timeoutMs: 15_000 });
 export const readMemberVisits = (origin: string, accessToken: string, before?: string) =>
   memberRequest<MemberVisitPage>(origin, before ? `/visits?before=${encodeURIComponent(before)}` : "/visits", { accessToken });
+
+function billingPage(path: "dues" | "receipts", before?: string) {
+  return `/billing/${path}${before ? `?before=${encodeURIComponent(before)}` : ""}`;
+}
+export const readMemberDues = (origin: string, accessToken: string, before?: string) =>
+  memberRequest<MemberDuePage>(origin, billingPage("dues", before), { accessToken });
+export const readMemberReceipts = (origin: string, accessToken: string, before?: string) =>
+  memberRequest<MemberReceiptPage>(origin, billingPage("receipts", before), { accessToken });
+export const readMemberReceipt = (origin: string, accessToken: string, id: string) =>
+  memberRequest<MemberReceiptDetail>(origin, `/billing/receipts/${encodeURIComponent(id)}`, { accessToken });
+export const startMemberCheckout = (origin: string, accessToken: string, id: string, method: CheckoutMethod) =>
+  memberRequest<{ url: string; expiresAt: string }>(origin, `/billing/dues/${encodeURIComponent(id)}/checkout`, { accessToken, data: { method } });

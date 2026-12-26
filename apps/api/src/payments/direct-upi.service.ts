@@ -4,6 +4,7 @@ import { PrismaService } from "../common/prisma.service";
 import { BillingService } from "../billing/billing.service";
 import type { AuthPrincipal } from "../auth/auth.types";
 import { ConfirmDirectUpiDto, CreateDirectUpiDto, SaveDirectUpiDto } from "./direct-upi.dto";
+import { mobileCheckoutLifetimeMs, payableInvoiceStatuses, type MemberPaymentScope } from "./member-payment-scope";
 
 export function directUpiUri(request: { id: string; upiId: string; payeeName: string; amountMinor: number }, invoiceNumber: string) {
   const params = new URLSearchParams({ pa: request.upiId, pn: request.payeeName, am: (request.amountMinor / 100).toFixed(2), cu: "INR", tr: `UPI${request.id.replace(/-/g, "")}`.slice(0, 35), tn: `Membership fee ${invoiceNumber}`.slice(0, 80) });
@@ -36,18 +37,28 @@ export class DirectUpiService {
   }
   async create(user: AuthPrincipal, invoiceId: string, dto: CreateDirectUpiDto, ipAddress?: string) {
     this.staff(user);
+    return this.createRequest(user, invoiceId, dto.expiryDays * 86_400_000, ipAddress);
+  }
+  createMobileRequest(member: MemberPaymentScope, invoiceId: string, ipAddress?: string) {
+    return this.createRequest(member, invoiceId, mobileCheckoutLifetimeMs, ipAddress);
+  }
+  private async createRequest(actor: AuthPrincipal | MemberPaymentScope, invoiceId: string, lifetimeMs: number, ipAddress?: string) {
+    const { tenantId } = actor;
+    const member = "memberId" in actor ? actor : null;
+    const scope = "memberId" in actor ? { memberId: actor.memberId } : { branchId: { in: actor.branchIds } };
+    const actorUserId = "userId" in actor ? actor.userId : undefined;
     const token = randomBytes(32).toString("base64url");
     return this.prisma.$transaction(async tx => {
-      await tx.$queryRaw`SELECT "id" FROM "Tenant" WHERE "id" = ${user.tenantId} FOR SHARE`;
-      const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: user.tenantId } });
+      await tx.$queryRaw`SELECT "id" FROM "Tenant" WHERE "id" = ${tenantId} FOR SHARE`;
+      const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+      const invoice = await tx.invoice.findFirst({ where: { id: invoiceId, tenantId, ...scope }, include: { member: { select: { firstName: true, phone: true } } } });
+      if (!invoice) throw new NotFoundException("Invoice not found");
       if (!tenant.directUpiEnabled || !tenant.directUpiId || !tenant.directUpiPayeeName) throw new BadRequestException("Ask the gym Owner to enable direct UPI in Payment settings");
       if (tenant.currency !== "INR") throw new BadRequestException("Direct UPI requires an INR invoice");
-      const invoice = await tx.invoice.findFirst({ where: { id: invoiceId, tenantId: user.tenantId, branchId: { in: user.branchIds } }, include: { member: { select: { firstName: true, phone: true } } } });
-      if (!invoice) throw new NotFoundException("Invoice not found");
       const balance = invoice.totalMinor - invoice.paidMinor;
-      if (!["OPEN", "PARTIALLY_PAID"].includes(invoice.status) || balance <= 0) throw new BadRequestException("This invoice has no payable balance");
-      const request = await tx.directUpiRequest.create({ data: { id: randomUUID(), tenantId: user.tenantId, invoiceId, createdByUserId: user.userId, tokenHash: createHash("sha256").update(token).digest("hex"), amountMinor: balance, upiId: tenant.directUpiId, payeeName: tenant.directUpiPayeeName, settingsRevision: tenant.directUpiRevision, expiresAt: new Date(Date.now() + dto.expiryDays * 86400000) } });
-      await tx.auditEvent.create({ data: { tenantId: tenant.id, actorUserId: user.userId, action: "CREATE", entityType: "DirectUpiRequest", entityId: request.id, ipAddress, metadata: { invoiceId, amountMinor: balance, upiId: request.upiId, expiresAt: request.expiresAt.toISOString() } } });
+      if (!payableInvoiceStatuses.includes(invoice.status) || balance <= 0) throw new BadRequestException("This invoice has no payable balance");
+      const request = await tx.directUpiRequest.create({ data: { id: randomUUID(), tenantId, invoiceId, createdByUserId: actorUserId, tokenHash: createHash("sha256").update(token).digest("hex"), amountMinor: balance, upiId: tenant.directUpiId, payeeName: tenant.directUpiPayeeName, settingsRevision: tenant.directUpiRevision, expiresAt: new Date(Date.now() + lifetimeMs) } });
+      await tx.auditEvent.create({ data: { tenantId, actorUserId, action: "CREATE", entityType: "DirectUpiRequest", entityId: request.id, ipAddress, metadata: { invoiceId, amountMinor: balance, upiId: request.upiId, expiresAt: request.expiresAt.toISOString(), ...(member ? { memberId: member.memberId, channel: "mobile" } : {}) } } });
       const url = `${process.env.WEB_ORIGIN ?? "http://localhost:3000"}/upi/${token}`;
       const gymName = tenant.brandName ?? tenant.name;
       const message = `Hi ${invoice.member.firstName}, ₹${(balance / 100).toFixed(2)} is due for your membership at ${gymName} (invoice ${invoice.invoiceNumber}). Pay here: ${url}\nAfter paying, reply in this chat with your screenshot and UPI transaction reference. The gym will verify the bank credit before recording payment.`;
@@ -63,9 +74,9 @@ export class DirectUpiService {
     const { tenant, invoice } = request;
     let status = "AWAITING_STAFF_CONFIRMATION";
     if (invoice.status === "PAID") status = "PAID";
-    else if (!["ACTIVE", "TRIAL"].includes(tenant.status) || invoice.status === "VOID" || !tenant.directUpiEnabled || tenant.directUpiRevision !== request.settingsRevision || tenant.directUpiId !== request.upiId || request.expiresAt <= new Date()) status = "UNAVAILABLE";
+    else if (!["ACTIVE", "TRIAL"].includes(tenant.status) || !payableInvoiceStatuses.includes(invoice.status) || !tenant.directUpiEnabled || tenant.directUpiRevision !== request.settingsRevision || tenant.directUpiId !== request.upiId || request.expiresAt <= new Date()) status = "UNAVAILABLE";
     else if (invoice.totalMinor - invoice.paidMinor !== request.amountMinor) status = "BALANCE_CHANGED";
-    return { status, title: tenant.brandName ?? tenant.name, brandColor: tenant.brandColor, invoiceNumber: invoice.invoiceNumber, amountMinor: request.amountMinor, currency: "INR", payeeName: request.payeeName, upiId: request.upiId, expiresAt: request.expiresAt, upiUri: status === "AWAITING_STAFF_CONFIRMATION" ? directUpiUri(request, invoice.invoiceNumber) : null };
+    return { status, selfService: request.createdByUserId === null, title: tenant.brandName ?? tenant.name, brandColor: tenant.brandColor, invoiceNumber: invoice.invoiceNumber, amountMinor: request.amountMinor, currency: "INR", payeeName: request.payeeName, upiId: request.upiId, expiresAt: request.expiresAt, upiUri: status === "AWAITING_STAFF_CONFIRMATION" ? directUpiUri(request, invoice.invoiceNumber) : null };
   }
   async confirm(user: AuthPrincipal, invoiceId: string, dto: ConfirmDirectUpiDto, ipAddress?: string) {
     this.staff(user);

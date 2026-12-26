@@ -84,6 +84,40 @@ describe("gym and platform payment isolation", () => {
     expect(platform.verifyCheckout).toHaveBeenCalledWith("order_1", "pay_1", "signature", "oauth-secret");
     expect(capture).toHaveBeenCalledWith("member", "order_1", "pay_1", 10000, "INR", undefined);
   });
+  it("reuses the existing order when a member opens a second link for the same balance", async () => {
+    const invoice = { status: "OPEN", totalMinor: 10000, paidMinor: 0, invoiceNumber: "INV1", member: { firstName: "Demo", lastName: "Member" } };
+    const link = { id: "link2", tenantId: "gym1", invoiceId: "inv1", connectionId: "c1", amountMinor: 10000, currency: "INR",
+      expiresAt: new Date(Date.now() + 60000), status: "PENDING", razorpayOrderId: null, invoice,
+      tenant: { name: "Gym", status: "ACTIVE" }, connection: { status: "CONNECTED", mode: "test", clientId: "client1" } };
+    const findFirst = jest.fn().mockResolvedValue({ razorpayOrderId: "order_1" });
+    const tx = { $queryRaw: jest.fn(), memberPaymentLink: { findUniqueOrThrow: async () => link, findFirst, update: jest.fn() } };
+    const db = { memberPaymentLink: { findUnique: async () => link }, $transaction: (fn: (client: typeof tx) => unknown) => fn(tx) };
+    const gyms = { credentials: async () => ({ keyId: "test-key" }), request: jest.fn() };
+    const service = new PaymentsService(db as any, {} as any, gyms as any);
+    await expect(service.checkout("second-link")).resolves.toMatchObject({ orderId: "order_1", amountMinor: 10000 });
+    expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({
+      tenantId: "gym1", invoiceId: "inv1", connectionId: "c1", amountMinor: 10000, currency: "INR",
+    }) }));
+    expect(gyms.request).not.toHaveBeenCalled();
+    expect(tx.memberPaymentLink.update).not.toHaveBeenCalled();
+  });
+  it("verifies a reused order only for the same invoice and connection", async () => {
+    const scopedLink = { tenantId: "gym1", invoiceId: "inv1", connectionId: "c1", currency: "INR", amountMinor: 10000 };
+    const findUnique = jest.fn()
+      .mockResolvedValueOnce({ ...scopedLink, razorpayOrderId: null })
+      .mockResolvedValueOnce({ ...scopedLink, razorpayOrderId: "order_1" })
+      .mockResolvedValueOnce({ ...scopedLink, razorpayOrderId: null })
+      .mockResolvedValueOnce({ ...scopedLink, invoiceId: "another-invoice", razorpayOrderId: "order_1" });
+    const provider = { verifyCheckout: jest.fn().mockReturnValue(true) };
+    const gyms = { credentials: async () => ({ checkoutSecret: "oauth-secret" }), request: jest.fn().mockResolvedValue(payment) };
+    const service = new PaymentsService({ memberPaymentLink: { findUnique } } as any, provider as any, gyms as any);
+    const capture = jest.spyOn(service as any, "capture").mockResolvedValue({});
+    const dto = { razorpayOrderId: "order_1", razorpayPaymentId: "pay_1", razorpaySignature: "signature" };
+    await expect(service.verify("same-invoice", dto)).resolves.toEqual({ verified: true });
+    await expect(service.verify("different-invoice", dto)).rejects.toThrow("Payment order does not match this link");
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(gyms.request).toHaveBeenCalledTimes(1);
+  });
   it("refuses legacy member verification through platform credentials", async () => {
     const db = { memberPaymentLink: { findUnique: async () => ({ razorpayOrderId: "order_1", connectionId: null }) } };
     const platform = { payment: jest.fn() };

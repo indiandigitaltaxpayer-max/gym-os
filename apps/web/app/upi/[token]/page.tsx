@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { API_URL, responseMessage } from "../../../lib/api";
 
-type Request = { status: string; title: string; brandColor: string; invoiceNumber: string; amountMinor: number; payeeName: string; upiId: string; expiresAt: string; upiUri: string | null };
+type Request = { status: string; selfService?: boolean; title: string; brandColor: string; invoiceNumber: string; amountMinor: number; payeeName: string; upiId: string; expiresAt: string; upiUri: string | null };
 export default function DirectUpiPage({ params }: { params: Promise<{ token: string }> }) {
   const [token, setToken] = useState("");
   const [request, setRequest] = useState<Request | null>(null);
@@ -35,7 +35,7 @@ export default function DirectUpiPage({ params }: { params: Promise<{ token: str
       <p>If the app does not open, scan the QR with a compatible UPI app or copy the UPI ID.</p>
       {qr && <><img className="upi-qr" src={qr} alt="UPI QR for this gym membership payment" /><a href={qr} download="gym-upi-payment.png">Download payment QR</a></>}
       <label>Receiving UPI ID<input readOnly value={request.upiId} /></label><button className="secondary" onClick={() => void navigator.clipboard.writeText(request.upiId).then(() => setNotice("UPI ID copied.")).catch(() => setNotice("Select and copy the UPI ID above."))}>Copy UPI ID</button>
-      <p>After paying, return to your WhatsApp chat with the gym and send your screenshot and UPI transaction reference. Staff will check the bank credit and record your payment.</p>
+      <p>{request.selfService ? "After paying, send your UPI transaction reference to the gym. Once staff verify the bank credit, your receipt will appear in Billing in the app." : "After paying, return to your WhatsApp chat with the gym and send your screenshot and UPI transaction reference. Staff will check the bank credit and record your payment."}</p>
       <small>This page does not automatically confirm receipt. If you have already paid, ask the gym to verify it before paying again.</small>
     </>}
     {request?.status === "PAID" && <p className="payment-success">The gym has recorded payment for this invoice. No further payment is due.</p>}

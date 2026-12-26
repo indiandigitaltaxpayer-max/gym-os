@@ -1650,3 +1650,5 @@ Render access confirmed for IndianDigitalTaxPayer's workspace. Committed and pus
 
 **Mobile Phase 2 access sign-off (staging).** The product owner confirmed successful Member, Front desk, and Owner access on physical Android and iPhone devices, including switching between Front desk and Owner in Work. Member sign-in worked inside the app. Front desk and Owner access worked after Work opened the staging workspace in the phone’s browser view. Phase 2 mobile access is accepted on both platforms.
 
+**2026-12-21 — Mobile Phase 3 sign-off (staging).** The product owner confirmed that Member Home, the rotating QR gym pass scanned through Front desk Attendance, and visit history all worked on physical Android and iPhone devices. Phase 3 is accepted on both platforms. Staging API release: `3c8e24f`.
+

@@ -14,7 +14,7 @@ function errorMessage(error: unknown, fallback: string) {
   return error instanceof MemberRequestError ? error.message : fallback;
 }
 
-function formatDate(value: string, timezone: string, time = false) {
+export function formatDate(value: string, timezone: string, time = false) {
   return new Intl.DateTimeFormat("en-IN", {
     timeZone: timezone, day: "numeric", month: "short", year: "numeric",
     ...(time ? { hour: "numeric", minute: "2-digit" } : {}),
@@ -25,8 +25,8 @@ function Loading() {
   return <ActivityIndicator accessibilityLabel="Loading" color={palette.amber} />;
 }
 
-export function MemberHome({ member, request, showPass }: {
-  member: MemberProfile; request: AuthorizedMemberRequest; showPass: () => void;
+export function MemberHome({ member, request, showPass, showBilling }: {
+  member: MemberProfile; request: AuthorizedMemberRequest; showPass: () => void; showBilling: (view: "dues" | "receipts") => void;
 }) {
   const [home, setHome] = useState<MemberHomeData | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -66,6 +66,7 @@ export function MemberHome({ member, request, showPass }: {
     {home && <View style={styles.panel}>
       <Text style={styles.caption}>Outstanding dues</Text>
       <Text style={styles.amount}>{outstanding}</Text>
+      <Action label={home.outstandingMinor > 0 ? "Pay dues" : "View receipts"} onPress={() => showBilling(home.outstandingMinor > 0 ? "dues" : "receipts")} secondary />
     </View>}
   </>;
 }
