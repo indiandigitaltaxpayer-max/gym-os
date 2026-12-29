@@ -1,0 +1,88 @@
+projects:
+  - name: Gym Growth OS Android Pilot
+    environments:
+      - name: android-pilot
+        services:
+          - type: web
+            name: gym-growth-os-android-pilot-api
+            runtime: node
+            region: singapore
+            plan: 0.5c-512mb
+            autoDeployTrigger: "off"
+            branch: codex/meta-review-staging
+            buildCommand: corepack pnpm install --frozen-lockfile && corepack pnpm --filter @gym/database generate && corepack pnpm --filter @gym/database build && corepack pnpm --filter @gym/api build
+            startCommand: node scripts/start-staging.mjs
+            healthCheckPath: /v1/health
+            envVars:
+              - key: NODE_ENV
+                value: production
+              - key: DATABASE_URL
+                fromDatabase:
+                  name: gym-growth-os-android-pilot-db
+                  property: connectionString
+              - key: WEB_ORIGIN
+                fromService:
+                  name: gym-growth-os-android-pilot-web
+                  type: web
+                  envVarKey: RENDER_EXTERNAL_URL
+              - key: JWT_SECRET
+                generateValue: true
+              - key: PLATFORM_JWT_SECRET
+                generateValue: true
+              - key: PLATFORM_ADMIN_EMAIL
+                value: pilot-platform@example.test
+              - key: PLATFORM_ADMIN_PASSWORD
+                generateValue: true
+              - key: PLATFORM_ADMIN_NAME
+                value: Android Pilot Platform Admin
+              - key: STAGING_DEMO_ENABLED
+                value: "true"
+              - key: STAGING_DEMO_SEED_ONCE
+                value: "true"
+              - key: DEMO_OWNER_EMAIL
+                value: pilot-owner@example.test
+              - key: DEMO_OWNER_PASSWORD
+                generateValue: true
+              - key: NOTIFICATION_PROVIDER
+                value: simulated
+              - key: WHATSAPP_PILOT_ENABLED
+                value: "false"
+              - key: WHATSAPP_DEMO_REMINDERS_ENABLED
+                value: "false"
+              - key: WHATSAPP_CUSTOMER_ONBOARDING_ENABLED
+                value: "false"
+
+          - type: web
+            name: gym-growth-os-android-pilot-web
+            runtime: node
+            region: singapore
+            plan: 0.5c-512mb
+            autoDeployTrigger: "off"
+            branch: codex/meta-review-staging
+            buildCommand: DATABASE_URL=postgresql://unused:unused@localhost:5432/unused corepack pnpm install --frozen-lockfile && DATABASE_URL=postgresql://unused:unused@localhost:5432/unused corepack pnpm --filter @gym/database generate && corepack pnpm --filter @gym/web build
+            startCommand: corepack pnpm --filter @gym/web start
+            envVars:
+              - key: NODE_ENV
+                value: production
+              - key: NEXT_PUBLIC_API_URL
+                value: /v1
+              - key: API_PROXY_ORIGIN
+                fromService:
+                  name: gym-growth-os-android-pilot-api
+                  type: web
+                  envVarKey: RENDER_EXTERNAL_URL
+              - key: PUBLIC_OPERATOR_NAME
+                value: Indian Digital Taxpayer
+              - key: PUBLIC_SUPPORT_EMAIL
+                value: ggoadmin@gymgrowthos.com
+              - key: PUBLIC_SUPPORT_READY
+                value: "true"
+
+        databases:
+          - name: gym-growth-os-android-pilot-db
+            databaseName: gym_growth_os_android_pilot
+            user: gym_os_pilot
+            region: singapore
+            plan: 0.1c-256mb
+            diskSizeGB: 5
+            ipAllowList: []

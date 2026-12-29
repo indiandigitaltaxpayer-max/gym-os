@@ -28,11 +28,33 @@ if (process.env.STAGING_DEMO_ENABLED === "true") {
   commands.push(["--filter", "@gym/database", "demo:refresh"]);
 }
 if (process.argv.includes("--check")) { console.log("Staging configuration validated; no commands executed."); process.exit(0); }
+
+async function demoAlreadySeeded() {
+  const { PrismaClient } = await import("../packages/database/dist/index.js");
+  const prisma = new PrismaClient();
+  try {
+    const tenant = await prisma.tenant.findUnique({
+      where: { slug: "gymgrowthos-pilot-demo" },
+      select: { id: true },
+    });
+    if (tenant && tenant.id !== "tenant_gymgrowthos_pilot_demo") throw new Error("The pilot demo workspace has an unexpected tenant ID.");
+    return tenant !== null;
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
 for (const args of commands) {
-  const result = spawnSync("corepack", ["pnpm", ...args], { stdio: "inherit", env: process.env, shell: process.platform === "win32" });
-  if (result.error) throw new Error("Could not start a staging setup command");
-  if (result.status !== 0) process.exit(result.status ?? 1);
-  if (args.at(-1) === "demo:refresh") {
+  const demoRefresh = args.at(-1) === "demo:refresh";
+  const keepExistingDemo = demoRefresh && process.env.STAGING_DEMO_SEED_ONCE === "true" && await demoAlreadySeeded();
+  if (keepExistingDemo) {
+    console.log("Existing demo gym retained.");
+  } else {
+    const result = spawnSync("corepack", ["pnpm", ...args], { stdio: "inherit", env: process.env, shell: process.platform === "win32" });
+    if (result.error) throw new Error("Could not start a staging setup command");
+    if (result.status !== 0) process.exit(result.status ?? 1);
+  }
+  if (demoRefresh) {
     const grant = spawnSync(process.execPath, ["scripts/staging-demo-access.cjs"], { stdio: "inherit", env: process.env });
     if (grant.status !== 0) process.exit(grant.status ?? 1);
   }
